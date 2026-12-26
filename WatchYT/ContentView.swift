@@ -101,6 +101,7 @@ struct ContentView: View {
                 }
             }
             .listStyle(.insetGrouped)
+            .contentMargins(.horizontal, 28, for: .scrollContent)
             .navigationTitle("WristPlay")
             .navigationBarTitleDisplayMode(.large)
         }
@@ -167,6 +168,7 @@ struct QualityView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .contentMargins(.horizontal, 28, for: .scrollContent)
         .navigationTitle(L("預設畫質"))
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -191,6 +193,7 @@ struct HelpView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .contentMargins(.horizontal, 28, for: .scrollContent)
         .navigationTitle(L("使用說明"))
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -249,6 +252,7 @@ struct AboutView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .contentMargins(.horizontal, 28, for: .scrollContent)
         .navigationTitle(L("關於 WristPlay"))
         .navigationBarTitleDisplayMode(.inline)
     }

@@ -179,6 +179,10 @@ struct LanguagePickerView: View {
                 }
             }
         }
+#if os(iOS)
+        .listStyle(.insetGrouped)
+        .contentMargins(.horizontal, 28, for: .scrollContent)
+#endif
         .navigationTitle(L("語言"))
     }
 }

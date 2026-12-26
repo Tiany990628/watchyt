@@ -251,6 +251,7 @@ struct StoredListView: View {
         }
 #if os(iOS)
         .listStyle(.insetGrouped)
+        .contentMargins(.horizontal, 28, for: .scrollContent)
 #else
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
