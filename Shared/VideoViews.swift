@@ -1,0 +1,233 @@
+import SwiftUI
+
+struct VideoRow: View {
+    let video: VideoItem
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            ZStack(alignment: .bottomTrailing) {
+                AsyncImage(url: video.thumbnailURL) { phase in
+                    switch phase {
+                    case .success(let image):
+                        image.resizable().scaledToFill()
+                    default:
+                        ZStack {
+                            Theme.card
+                            Image(systemName: "play.rectangle.fill")
+                                .foregroundStyle(Theme.secondaryText)
+                        }
+                    }
+                }
+                .frame(width: thumbnailWidth, height: thumbnailWidth * 9 / 16)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+
+                if video.isLive {
+                    Text("直播")
+                        .font(.caption2.bold())
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 2)
+                        .background(Theme.accent)
+                        .foregroundStyle(.white)
+                        .clipShape(RoundedRectangle(cornerRadius: 4))
+                        .padding(4)
+                } else if !video.durationText.isEmpty {
+                    Text(video.durationText)
+                        .font(.caption2.monospacedDigit())
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 2)
+                        .background(.black.opacity(0.75))
+                        .foregroundStyle(.white)
+                        .clipShape(RoundedRectangle(cornerRadius: 4))
+                        .padding(4)
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(video.title)
+                    .font(titleFont)
+                    .foregroundStyle(.white)
+                    .lineLimit(3)
+                    .multilineTextAlignment(.leading)
+                if !video.channel.isEmpty {
+                    Text(video.channel)
+                        .font(.caption)
+                        .foregroundStyle(Theme.secondaryText)
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 4)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(video.title)，\(video.channel)\(video.isLive ? "，直播中" : "")")
+    }
+
+    private var thumbnailWidth: CGFloat {
+        #if os(watchOS)
+        return 72
+        #else
+        return 128
+        #endif
+    }
+
+    private var titleFont: Font {
+        #if os(watchOS)
+        return .footnote.weight(.semibold)
+        #else
+        return .subheadline.weight(.semibold)
+        #endif
+    }
+}
+
+struct EmptyStateView: View {
+    let symbol: String
+    let title: String
+    let message: String
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Image(systemName: symbol)
+                .font(.largeTitle)
+                .foregroundStyle(Theme.secondaryText)
+            Text(title)
+                .font(.headline)
+                .foregroundStyle(.white)
+            Text(message)
+                .font(.footnote)
+                .foregroundStyle(Theme.secondaryText)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 32)
+        .padding(.horizontal, 16)
+    }
+}
+
+struct ErrorStateView: View {
+    let message: String
+    let retry: () -> Void
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "wifi.exclamationmark")
+                .font(.largeTitle)
+                .foregroundStyle(Theme.accent)
+            Text(message)
+                .font(.footnote)
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.center)
+            Button {
+                retry()
+            } label: {
+                Label("再試一次", systemImage: "arrow.clockwise")
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(Theme.accent)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 28)
+        .padding(.horizontal, 16)
+    }
+}
+
+/// Search results for a query, used by categories and free-text search on both platforms.
+struct ResultsView: View {
+    let title: String
+    let query: String
+
+    @State private var videos: [VideoItem] = []
+    @State private var isLoading = true
+    @State private var errorMessage: String?
+
+    var body: some View {
+        List {
+            if isLoading {
+                HStack(spacing: 10) {
+                    ProgressView()
+                    Text("載入中…")
+                        .foregroundStyle(Theme.secondaryText)
+                }
+                .listRowBackground(Theme.background)
+            } else if let errorMessage {
+                ErrorStateView(message: errorMessage) { Task { await load() } }
+                    .listRowBackground(Theme.background)
+            } else if videos.isEmpty {
+                EmptyStateView(symbol: "magnifyingglass",
+                               title: "找不到影片",
+                               message: "換個關鍵字再搜尋看看。")
+                    .listRowBackground(Theme.background)
+            } else {
+                ForEach(videos) { video in
+                    NavigationLink(value: video) {
+                        VideoRow(video: video)
+                    }
+                    .listRowBackground(Theme.background)
+                }
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(Theme.background)
+        .navigationTitle(title)
+        .navigationDestination(for: VideoItem.self) { video in
+            PlayerView(video: video)
+        }
+        .task(id: query) { await load() }
+        #if os(iOS)
+        .refreshable { await load() }
+        #endif
+    }
+
+    private func load() async {
+        isLoading = true
+        errorMessage = nil
+        do {
+            videos = try await YouTubeService.search(query: query)
+        } catch {
+            errorMessage = error.localizedDescription
+            videos = []
+        }
+        isLoading = false
+    }
+}
+
+/// A stored list (favorites / history) with empty state.
+struct StoredListView: View {
+    let title: String
+    let videos: [VideoItem]
+    let emptySymbol: String
+    let emptyMessage: String
+    var onClear: (() -> Void)?
+
+    var body: some View {
+        List {
+            if videos.isEmpty {
+                EmptyStateView(symbol: emptySymbol, title: "還沒有內容", message: emptyMessage)
+                    .listRowBackground(Theme.background)
+            } else {
+                ForEach(videos) { video in
+                    NavigationLink(value: video) {
+                        VideoRow(video: video)
+                    }
+                    .listRowBackground(Theme.background)
+                }
+                if let onClear {
+                    Button(role: .destructive) {
+                        onClear()
+                    } label: {
+                        Label("清除全部", systemImage: "trash")
+                    }
+                    .listRowBackground(Theme.background)
+                }
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(Theme.background)
+        .navigationTitle(title)
+        .navigationDestination(for: VideoItem.self) { video in
+            PlayerView(video: video)
+        }
+    }
+}
