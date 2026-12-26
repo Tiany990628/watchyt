@@ -147,12 +147,23 @@ struct DouyinHomeView: View {
     var body: some View {
         List {
             Section {
-                Picker("抖音", selection: $tab) {
+                // Segmented picker style is unavailable on watchOS.
+                HStack(spacing: 8) {
                     ForEach(Tab.allCases, id: \.self) { value in
-                        Text(value.rawValue).tag(value)
+                        Button {
+                            tab = value
+                        } label: {
+                            Text(value.rawValue)
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(tab == value ? .black : .white)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 6)
+                                .background(tab == value ? Color.white : Theme.card,
+                                            in: Capsule())
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
-                .pickerStyle(.segmented)
                 .listRowBackground(Color.black)
             }
 
