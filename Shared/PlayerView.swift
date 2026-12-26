@@ -11,9 +11,12 @@ final class PlayerModel: ObservableObject {
     @Published var resolvedTitle: String?
     @Published var resolvedAuthor: String?
     @Published var isLive = false
+    /// 0...1 while downloading separate tracks for local composition.
+    @Published var downloadProgress: Double?
 
     private var info: PlaybackInfo?
     private var currentVideo: VideoItem?
+    private var tempFiles: [URL] = []
     private var loadTask: Task<Void, Never>?
 
     func load(video: VideoItem, quality: Int) {
@@ -35,6 +38,15 @@ final class PlayerModel: ObservableObject {
         loadTask?.cancel()
         player?.pause()
         player = nil
+        downloadProgress = nil
+        cleanupTempFiles()
+    }
+
+    private func cleanupTempFiles() {
+        for url in tempFiles {
+            try? FileManager.default.removeItem(at: url)
+        }
+        tempFiles = []
     }
 
     private func performLoad(video: VideoItem, quality: Int) async {
@@ -61,8 +73,10 @@ final class PlayerModel: ObservableObject {
         isLoading = true
         errorMessage = nil
         diagnosticMessage = nil
+        downloadProgress = nil
         player?.pause()
         player = nil
+        cleanupTempFiles()
 
         // Candidate order: HLS (adaptive, quality-capped) → muxed progressive
         // → separate video+audio composition. The composition route is last:
@@ -95,9 +109,13 @@ final class PlayerModel: ObservableObject {
         }
         if !info.isLive, let videoURL = pickVideoURL(info, quality: quality), let audioURL = info.audioURL {
             let duration = info.durationSeconds
-            attempts.append(("分離串流", {
-                try await Self.compositionItem(videoURL: videoURL, audioURL: audioURL,
-                                               durationSeconds: duration)
+            attempts.append(("分離串流", { [weak self] in
+                // Remote fragmented-MP4 composition fails on device; download
+                // both tracks to local files first, then compose locally.
+                guard let self else { throw YouTubeError.noStream }
+                return try await self.downloadedCompositionItem(
+                    videoURL: videoURL, audioURL: audioURL,
+                    durationSeconds: duration)
             }))
         }
 
@@ -116,11 +134,16 @@ final class PlayerModel: ObservableObject {
                     isLoading = false
                     return
                 }
-                failures.append("\(attempt.label) 載入失敗")
+                let code = item.error.map { " \($0.domain) \($0.code)" } ?? ""
+                failures.append("\(attempt.label)（播放）載入失敗\(code)")
                 newPlayer.pause()
                 player = nil
+            } catch let stageError as StageError {
+                failures.append("\(attempt.label)（\(stageError.stage)）載入失敗 \(stageError.domain) \(stageError.code)")
+                continue
             } catch {
-                failures.append("\(attempt.label) 載入失敗")
+                let nsError = error as NSError
+                failures.append("\(attempt.label) 載入失敗 \(nsError.domain) \(nsError.code)")
                 continue
             }
         }
@@ -169,12 +192,106 @@ final class PlayerModel: ObservableObject {
         return item.status == .readyToPlay
     }
 
+    struct StageError: Error {
+        let stage: String
+        let domain: String
+        let code: Int
+        init(stage: String, error: Error) {
+            self.stage = stage
+            let nsError = error as NSError
+            domain = nsError.domain
+            code = nsError.code
+        }
+    }
+
+    private func downloadedCompositionItem(videoURL: URL, audioURL: URL,
+                                           durationSeconds: Double?) async throws -> AVPlayerItem {
+        videoFraction = 0
+        audioFraction = 0
+        downloadProgress = 0
+        defer { downloadProgress = nil }
+        let videoFile: URL
+        let audioFile: URL
+        do {
+            async let video = downloadTrack(videoURL, label: "video") { [weak self] fraction in
+                Task { @MainActor in self?.updateProgress(video: fraction) }
+            }
+            async let audio = downloadTrack(audioURL, label: "audio") { [weak self] fraction in
+                Task { @MainActor in self?.updateProgress(audio: fraction) }
+            }
+            (videoFile, audioFile) = try await (video, audio)
+        } catch let stageError as StageError {
+            throw stageError
+        } catch {
+            throw StageError(stage: "下載", error: error)
+        }
+        tempFiles.append(contentsOf: [videoFile, audioFile])
+        do {
+            return try await Self.compositionItem(videoURL: videoFile, audioURL: audioFile,
+                                                  durationSeconds: durationSeconds)
+        } catch {
+            throw StageError(stage: "合成", error: error)
+        }
+    }
+
+    private var videoFraction: Double = 0
+    private var audioFraction: Double = 0
+
+    private func updateProgress(video: Double? = nil, audio: Double? = nil) {
+        if let video { videoFraction = video }
+        if let audio { audioFraction = audio }
+        // Video track is much larger; weight it heavier.
+        downloadProgress = videoFraction * 0.85 + audioFraction * 0.15
+    }
+
+    private func downloadTrack(_ url: URL, label: String,
+                               onProgress: @escaping @Sendable (Double) -> Void) async throws -> URL {
+        var request = URLRequest(url: url)
+        request.setValue("com.google.ios.youtube/20.30.4 (iPhone17,1; U; CPU iOS 18_3_2 like Mac OS X;)",
+                         forHTTPHeaderField: "User-Agent")
+        request.timeoutInterval = 120
+        let destination = FileManager.default.temporaryDirectory
+            .appendingPathComponent("watchyt-\(label)-\(UUID().uuidString).mp4")
+        do {
+            let (bytes, response) = try await URLSession.shared.bytes(for: request)
+            if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+                throw NSError(domain: "WatchYTDownload", code: http.statusCode)
+            }
+            FileManager.default.createFile(atPath: destination.path, contents: nil)
+            let handle = try FileHandle(forWritingTo: destination)
+            defer { try? handle.close() }
+            let expected = response.expectedContentLength
+            var received: Int64 = 0
+            var buffer = Data()
+            buffer.reserveCapacity(256 * 1024)
+            for try await byte in bytes {
+                buffer.append(byte)
+                received += 1
+                if buffer.count >= 256 * 1024 {
+                    try handle.write(contentsOf: buffer)
+                    buffer.removeAll(keepingCapacity: true)
+                    if expected > 0 {
+                        onProgress(min(1, Double(received) / Double(expected)))
+                    }
+                }
+            }
+            if !buffer.isEmpty {
+                try handle.write(contentsOf: buffer)
+            }
+            onProgress(1)
+            return destination
+        } catch {
+            try? FileManager.default.removeItem(at: destination)
+            throw StageError(stage: label == "video" ? "下載影片" : "下載音訊", error: error)
+        }
+    }
+
     private static func compositionItem(videoURL: URL, audioURL: URL,
                                         durationSeconds: Double?) async throws -> AVPlayerItem {
         // String literal: the AVURLAssetHTTPHeaderFieldsKey symbol is not
         // exported to Swift in this SDK, but the option key string is stable.
         let headers = ["User-Agent":
-            "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)"]
+            "com.google.ios.youtube/20.30.4 (iPhone17,1; U; CPU iOS 18_3_2 like Mac OS X;)"]
         let options: [String: Any]? = ["AVURLAssetHTTPHeaderFieldsKey": headers]
         let videoAsset = AVURLAsset(url: videoURL, options: options)
         let audioAsset = AVURLAsset(url: audioURL, options: options)
@@ -261,7 +378,7 @@ struct PlayerView: View {
                         .foregroundStyle(.white)
                         .multilineTextAlignment(.center)
                         .lineLimit(3)
-                    Text("載入影片中…")
+                    Text(model.downloadProgress.map { "載入中 \(Int($0 * 100))%" } ?? "載入影片中…")
                         .font(.caption2)
                         .foregroundStyle(Theme.secondaryText)
                 }
@@ -354,7 +471,7 @@ struct PlayerView: View {
                         VStack(spacing: 10) {
                             ProgressView()
                                 .tint(.white)
-                            Text("載入影片中…")
+                            Text(model.downloadProgress.map { "載入中 \(Int($0 * 100))%" } ?? "載入影片中…")
                                 .font(.footnote)
                                 .foregroundStyle(.white)
                         }

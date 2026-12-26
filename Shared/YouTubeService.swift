@@ -314,16 +314,16 @@ enum YouTubeService {
             label: "IOS",
             context: [
                 "clientName": "IOS",
-                "clientVersion": "20.10.4",
+                "clientVersion": "20.30.4",
                 "deviceMake": "Apple",
-                "deviceModel": "iPhone16,2",
+                "deviceModel": "iPhone17,1",
                 "osName": "iPhone",
                 "osVersion": "18.3.2.22D82",
                 "utcOffsetMinutes": 0,
                 "hl": "zh-TW",
                 "gl": "TW"
             ],
-            userAgent: "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)"
+            userAgent: "com.google.ios.youtube/20.30.4 (iPhone17,1; U; CPU iOS 18_3_2 like Mac OS X;)"
         ),
         ClientProfile(
             label: "VR",
@@ -358,16 +358,17 @@ enum YouTubeService {
             context: [
                 "clientName": "ANDROID",
                 "clientVersion": "20.10.38",
-                "deviceMake": "Google",
-                "deviceModel": "Pixel 9",
+                "deviceMake": "Samsung",
+                "deviceModel": "SM-S918B",
                 "osName": "Android",
-                "osVersion": "15",
-                "androidSdkVersion": 35,
+                "osVersion": "14",
+                "androidSdkVersion": 34,
+                "platform": "MOBILE",
                 "utcOffsetMinutes": 0,
                 "hl": "zh-TW",
                 "gl": "TW"
             ],
-            userAgent: "com.google.android.youtube/20.10.38 (Linux; U; Android 15; Pixel 9) gzip"
+            userAgent: "com.google.android.youtube/20.10.38 (Linux; U; Android 14; SM-S918B) gzip"
         )
     ]
 
