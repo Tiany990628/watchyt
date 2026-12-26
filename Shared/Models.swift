@@ -1,14 +1,54 @@
 import Foundation
 import SwiftUI
 
+enum Platform: String, Codable, Hashable {
+    case youtube
+    case douyin
+    case bilibili
+
+    var displayName: String {
+        switch self {
+        case .youtube: return "YouTube"
+        case .douyin: return "抖音"
+        case .bilibili: return "Bilibili"
+        }
+    }
+}
+
 struct VideoItem: Codable, Identifiable, Hashable {
     var id: String
     var title: String
     var channel: String
     var durationText: String
     var isLive: Bool
+    var platform: Platform = .youtube
+    /// Original share link, needed to replay Douyin items (and short links).
+    var sourceURL: String?
+    /// Thumbnail URL for non-YouTube platforms.
+    var thumbnail: String?
 
-    var thumbnailURL: URL? { URL(string: "https://i.ytimg.com/vi/\(id)/mqdefault.jpg") }
+    var thumbnailURL: URL? {
+        if let thumbnail, let url = URL(string: thumbnail) { return url }
+        guard platform == .youtube else { return nil }
+        return URL(string: "https://i.ytimg.com/vi/\(id)/mqdefault.jpg")
+    }
+
+    var identityKey: String { "\(platform.rawValue):\(id)" }
+}
+
+extension VideoItem {
+    /// Graceful migration: items saved before platforms existed decode as YouTube.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        title = try container.decode(String.self, forKey: .title)
+        channel = try container.decode(String.self, forKey: .channel)
+        durationText = try container.decode(String.self, forKey: .durationText)
+        isLive = try container.decode(Bool.self, forKey: .isLive)
+        platform = try container.decodeIfPresent(Platform.self, forKey: .platform) ?? .youtube
+        sourceURL = try container.decodeIfPresent(String.self, forKey: .sourceURL)
+        thumbnail = try container.decodeIfPresent(String.self, forKey: .thumbnail)
+    }
 }
 
 struct Category: Identifiable, Hashable {
@@ -37,8 +77,9 @@ enum Theme {
 }
 
 enum VideoLinkParser {
-    /// Extract a video id from youtube.com/watch, youtu.be, /shorts/, /live/, /embed/ links,
-    /// or a bare 11-character id. Works inside a longer share text too.
+    /// Extract a YouTube video id from youtube.com/watch, youtu.be, /shorts/,
+    /// /live/, /embed/ links, or a bare 11-character id. Works inside a
+    /// longer share text too.
     static func extractVideoID(from text: String) -> String? {
         let patterns = [
             #"(?:youtube\.com/(?:watch\?[^ \n]*v=|shorts/|live/|embed/|v/)|youtu\.be/)([A-Za-z0-9_-]{11})"#,
@@ -54,5 +95,45 @@ enum VideoLinkParser {
             }
         }
         return nil
+    }
+
+    static func extractURL(from text: String) -> String? {
+        let pattern = #"https?://[^\s<>\"，。、；：！？）】」』]+"#
+        guard let regex = try? NSRegularExpression(pattern: pattern),
+              let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+              let range = Range(match.range, in: text) else { return nil }
+        return String(text[range]).trimmingCharacters(in: CharacterSet(charactersIn: ")].,;!?"))
+    }
+
+    /// Build a playable item from a pasted YouTube / Douyin / Bilibili link
+    /// (or a whole share text containing one).
+    static func makeVideoItem(from text: String) -> VideoItem? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let id = extractVideoID(from: trimmed) {
+            return VideoItem(id: id, title: "YouTube 影片", channel: "",
+                             durationText: "", isLive: false, platform: .youtube)
+        }
+        guard let link = extractURL(from: trimmed),
+              let host = URL(string: link)?.host?.lowercased() else { return nil }
+        if host.hasSuffix("douyin.com") || host.hasSuffix("iesdouyin.com") {
+            return VideoItem(id: link, title: "抖音影片", channel: "",
+                             durationText: "", isLive: false,
+                             platform: .douyin, sourceURL: link)
+        }
+        if host.hasSuffix("bilibili.com") || host == "b23.tv" {
+            let bvid = extractBVID(from: link) ?? link
+            return VideoItem(id: bvid, title: "Bilibili 影片", channel: "",
+                             durationText: "", isLive: false,
+                             platform: .bilibili, sourceURL: link)
+        }
+        return nil
+    }
+
+    static func extractBVID(from text: String) -> String? {
+        let pattern = #"(BV[0-9A-Za-z]{10})"#
+        guard let regex = try? NSRegularExpression(pattern: pattern),
+              let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+              let range = Range(match.range(at: 1), in: text) else { return nil }
+        return String(text[range])
     }
 }

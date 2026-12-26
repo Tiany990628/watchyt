@@ -43,6 +43,8 @@ struct PlaybackInfo {
     var audioURL: URL?
     /// One short, screenshot-friendly line per client tried. No URLs or tokens.
     var diagnostics: [String] = []
+    /// HTTP headers the stream CDN requires (Bilibili/Douyin Referer + UA).
+    var headers: [String: String] = [:]
 
     var hasCandidate: Bool {
         hlsURL != nil || !muxedURLsByHeight.isEmpty
@@ -128,7 +130,18 @@ enum YouTubeService {
     /// they usually pass. So: try every client (stopping early only on HLS,
     /// the best candidate), merge what each offers, and let the player prefer
     /// HLS → muxed → adaptive composition.
-    static func fetchPlayback(videoID: String) async throws -> PlaybackInfo {
+    static func fetchPlayback(video: VideoItem) async throws -> PlaybackInfo {
+        switch video.platform {
+        case .youtube:
+            return try await fetchYouTubePlayback(videoID: video.id)
+        case .bilibili:
+            return try await BilibiliService.fetchPlayback(video: video)
+        case .douyin:
+            return try await DouyinService.fetchPlayback(video: video)
+        }
+    }
+
+    private static func fetchYouTubePlayback(videoID: String) async throws -> PlaybackInfo {
         let visitorData = await fetchVisitorData()
         var merged = PlaybackInfo()
         var sawOK = false

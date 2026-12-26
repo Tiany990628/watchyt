@@ -1,70 +1,133 @@
 import SwiftUI
 
+/// Watch home: a platform list in the watchOS system style —
+/// round colorful icon + name rows on black.
 struct WatchContentView: View {
     @EnvironmentObject private var library: LibraryStore
-    @State private var searchText = ""
-    @State private var submittedQuery: String?
 
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    TextField("搜尋影片", text: $searchText)
-                        .submitLabel(.search)
-                        .onSubmit {
-                            let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-                            if !trimmed.isEmpty {
-                                submittedQuery = trimmed
-                            }
-                        }
-                        .listRowBackground(Theme.card)
+                NavigationLink {
+                    YouTubeHomeView()
+                } label: {
+                    PlatformRow(symbol: "play.rectangle.fill", color: .red, title: "YouTube")
                 }
+                .listRowBackground(Color.black)
 
-                Section("分類") {
-                    ForEach(Categories.all) { category in
-                        NavigationLink {
-                            ResultsView(title: category.name, query: category.query)
-                        } label: {
-                            Label(category.name, systemImage: category.symbol)
-                                .font(.body.weight(.semibold))
-                        }
-                        .listRowBackground(Theme.card)
-                    }
+                NavigationLink {
+                    DouyinHomeView()
+                } label: {
+                    PlatformRow(symbol: "music.note", color: .black, title: "抖音",
+                                iconBorder: true)
                 }
+                .listRowBackground(Color.black)
 
-                Section("我的") {
-                    NavigationLink {
-                        StoredListView(
-                            title: "收藏",
-                            videos: library.favorites,
-                            emptySymbol: "heart",
-                            emptyMessage: "在播放頁按「收藏」，影片就會出現在這裡。"
-                        )
-                    } label: {
-                        Label("收藏", systemImage: "heart.fill")
-                    }
-                    .listRowBackground(Theme.card)
-
-                    NavigationLink {
-                        StoredListView(
-                            title: "觀看紀錄",
-                            videos: library.history,
-                            emptySymbol: "clock.arrow.circlepath",
-                            emptyMessage: "你看過的影片會自動記錄在這裡。",
-                            onClear: { library.clearHistory() }
-                        )
-                    } label: {
-                        Label("觀看紀錄", systemImage: "clock.arrow.circlepath")
-                    }
-                    .listRowBackground(Theme.card)
+                NavigationLink {
+                    BilibiliHomeView()
+                } label: {
+                    PlatformRow(symbol: "tv.fill",
+                                color: Color(red: 0.98, green: 0.45, blue: 0.62),
+                                title: "Bilibili")
                 }
+                .listRowBackground(Color.black)
+
+                NavigationLink {
+                    StoredListView(
+                        title: "收藏",
+                        videos: library.favorites,
+                        emptySymbol: "heart",
+                        emptyMessage: "在播放頁按「收藏」，影片就會出現在這裡。"
+                    )
+                } label: {
+                    PlatformRow(symbol: "heart.fill", color: .red, title: "收藏")
+                }
+                .listRowBackground(Color.black)
+
+                NavigationLink {
+                    StoredListView(
+                        title: "觀看紀錄",
+                        videos: library.history,
+                        emptySymbol: "clock.arrow.circlepath",
+                        emptyMessage: "你看過的影片會自動記錄在這裡。",
+                        onClear: { library.clearHistory() }
+                    )
+                } label: {
+                    PlatformRow(symbol: "clock.fill", color: .gray, title: "觀看紀錄")
+                }
+                .listRowBackground(Color.black)
             }
+            .listStyle(.plain)
             .scrollContentBackground(.hidden)
-            .background(Theme.background)
+            .background(Color.black)
             .navigationTitle("WatchYT")
-            .navigationDestination(item: $submittedQuery) { query in
-                ResultsView(title: query, query: query)
+        }
+    }
+}
+
+struct PlatformRow: View {
+    let symbol: String
+    let color: Color
+    let title: String
+    var iconBorder = false
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 36, height: 36)
+                .background(color, in: Circle())
+                .overlay {
+                    if iconBorder {
+                        Circle().strokeBorder(.white.opacity(0.35), lineWidth: 1)
+                    }
+                }
+            Text(title)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(.white)
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 6)
+        .contentShape(Rectangle())
+    }
+}
+
+struct YouTubeHomeView: View {
+    @State private var searchText = ""
+    @State private var submittedQuery: String?
+
+    var body: some View {
+        List {
+            Section {
+                TextField("搜尋影片", text: $searchText)
+                    .submitLabel(.search)
+                    .onSubmit {
+                        let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if !trimmed.isEmpty {
+                            submittedQuery = trimmed
+                        }
+                    }
+                    .listRowBackground(Theme.card)
             }
+
+            Section("分類") {
+                ForEach(Categories.all) { category in
+                    NavigationLink {
+                        ResultsView(title: category.name, query: category.query)
+                    } label: {
+                        Label(category.name, systemImage: category.symbol)
+                            .font(.body.weight(.semibold))
+                    }
+                    .listRowBackground(Theme.card)
+                }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(Color.black)
+        .navigationTitle("YouTube")
+        .navigationDestination(item: $submittedQuery) { query in
+            ResultsView(title: query, query: query)
         }
     }
 }

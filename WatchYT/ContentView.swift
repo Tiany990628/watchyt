@@ -13,7 +13,7 @@ struct ContentView: View {
                     NavigationLink {
                         PasteLinkView()
                     } label: {
-                        SettingsRow(symbol: "link", color: .red, title: "貼上 YouTube 連結播放")
+                        SettingsRow(symbol: "link", color: .red, title: "貼上影片連結播放")
                     }
                     NavigationLink {
                         QualityView()
@@ -51,6 +51,27 @@ struct ContentView: View {
                     }
                 } header: {
                     sectionHeader("我的")
+                }
+
+                Section {
+                    HStack {
+                        SettingsRow(symbol: "play.rectangle.fill", color: .red,
+                                    title: "YouTube", value: "搜尋・分類")
+                        Spacer()
+                    }
+                    HStack {
+                        SettingsRow(symbol: "music.note", color: .black,
+                                    title: "抖音", value: "熱搜榜・連結播放")
+                        Spacer()
+                    }
+                    HStack {
+                        SettingsRow(symbol: "tv.fill",
+                                    color: Color(red: 0.98, green: 0.45, blue: 0.62),
+                                    title: "Bilibili", value: "熱門・搜尋")
+                        Spacer()
+                    }
+                } header: {
+                    sectionHeader("手錶平台")
                 }
 
                 Section {
@@ -126,7 +147,7 @@ struct PasteLinkView: View {
     var body: some View {
         List {
             Section {
-                TextField("youtube.com/watch?v=… 或 youtu.be/…", text: $linkText)
+                TextField("YouTube／抖音／Bilibili 連結", text: $linkText)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .keyboardType(.URL)
@@ -144,7 +165,7 @@ struct PasteLinkView: View {
                         .foregroundStyle(Theme.accent)
                 }
             } footer: {
-                Text("一般影片、Shorts、直播連結都可以，整段分享文字貼上來也行。")
+                Text("YouTube（一般影片、Shorts、直播）、抖音、Bilibili 連結都可以，整段分享文字貼上來也行。")
             }
         }
         .listStyle(.insetGrouped)
@@ -158,12 +179,12 @@ struct PasteLinkView: View {
     }
 
     private func playLink() {
-        guard let id = VideoLinkParser.extractVideoID(from: linkText) else {
-            linkError = "看不懂這個連結，請貼上完整的 YouTube 影片連結（一般影片、Shorts 或直播都可以）。"
+        guard let item = VideoLinkParser.makeVideoItem(from: linkText) else {
+            linkError = "看不懂這個連結，請貼上完整的 YouTube、抖音或 Bilibili 影片連結。"
             return
         }
         linkError = nil
-        linkVideo = VideoItem(id: id, title: "YouTube 影片", channel: "", durationText: "", isLive: false)
+        linkVideo = item
     }
 }
 

@@ -19,12 +19,12 @@ final class LibraryStore: ObservableObject {
     }
 
     func isFavorite(_ video: VideoItem) -> Bool {
-        favorites.contains { $0.id == video.id }
+        favorites.contains { $0.identityKey == video.identityKey }
     }
 
     func toggleFavorite(_ video: VideoItem) {
         if isFavorite(video) {
-            favorites.removeAll { $0.id == video.id }
+            favorites.removeAll { $0.identityKey == video.identityKey }
         } else {
             favorites.insert(video, at: 0)
         }
@@ -32,7 +32,7 @@ final class LibraryStore: ObservableObject {
     }
 
     func recordHistory(_ video: VideoItem) {
-        history.removeAll { $0.id == video.id }
+        history.removeAll { $0.identityKey == video.identityKey }
         history.insert(video, at: 0)
         if history.count > 60 { history = Array(history.prefix(60)) }
         save(history, key: historyKey)

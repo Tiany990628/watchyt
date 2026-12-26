@@ -40,7 +40,7 @@ final class PlayerModel: ObservableObject {
         errorMessage = nil
         diagnosticMessage = nil
         do {
-            let fetched = try await YouTubeService.fetchPlayback(videoID: video.id)
+            let fetched = try await YouTubeService.fetchPlayback(video: video)
             if Task.isCancelled { return }
             info = fetched
             resolvedTitle = fetched.title.isEmpty ? nil : fetched.title
@@ -81,7 +81,15 @@ final class PlayerModel: ObservableObject {
             }))
         }
         if !info.isLive, let muxedURL = pickMuxedURL(info, quality: quality) {
-            attempts.append(("整合串流", { AVPlayerItem(url: muxedURL) }))
+            let headers = info.headers
+            attempts.append(("整合串流", {
+                if headers.isEmpty {
+                    return AVPlayerItem(url: muxedURL)
+                }
+                let asset = AVURLAsset(url: muxedURL,
+                                       options: ["AVURLAssetHTTPHeaderFieldsKey": headers])
+                return AVPlayerItem(asset: asset)
+            }))
         }
         if !info.isLive, let videoURL = pickVideoURL(info, quality: quality), let audioURL = info.audioURL {
             let duration = info.durationSeconds
