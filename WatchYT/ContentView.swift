@@ -23,6 +23,7 @@ struct ContentView: View {
                                     color: .blue, title: L("預設畫質"),
                                     value: "\(library.quality)p")
                     }
+                    .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
                 } header: {
                     Text(L("播放"))
                 }
@@ -38,6 +39,7 @@ struct ContentView: View {
                     } label: {
                         SettingsRow(symbol: "heart.fill", color: .pink, title: L("收藏"))
                     }
+                    .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
                     NavigationLink {
                         StoredListView(
                             title: L("觀看紀錄"),
@@ -50,6 +52,7 @@ struct ContentView: View {
                         SettingsRow(symbol: "clock.arrow.circlepath",
                                     color: .orange, title: L("觀看紀錄"))
                     }
+                    .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
                 } header: {
                     Text(L("我的"))
                 }
@@ -60,17 +63,20 @@ struct ContentView: View {
                                     title: "YouTube", value: L("搜尋・分類"))
                         Spacer()
                     }
+                    .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
                     HStack {
                         SettingsRow(symbol: "music.note", color: .black,
                                     title: L("抖音"), value: L("推薦・熱搜榜"))
                         Spacer()
                     }
+                    .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
                     HStack {
                         SettingsRow(symbol: "tv.fill",
                                     color: Color(red: 0.98, green: 0.45, blue: 0.62),
                                     title: "Bilibili", value: L("熱門・搜尋"))
                         Spacer()
                     }
+                    .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
                 } header: {
                     Text(L("手錶平台"))
                 }
@@ -81,28 +87,30 @@ struct ContentView: View {
                                     color: .gray, title: L("帳號"), value: L("免登入"))
                         Spacer()
                     }
+                    .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
                     NavigationLink {
                         LanguagePickerView()
                     } label: {
                         SettingsRow(symbol: "globe", color: .blue, title: L("語言"),
                                     value: AppLanguage.current.displayName)
                     }
+                    .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
                     NavigationLink {
                         HelpView()
                     } label: {
                         SettingsRow(symbol: "applewatch", color: .green, title: L("使用說明"))
                     }
+                    .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
                     NavigationLink {
                         AboutView()
                     } label: {
                         SettingsRow(symbol: "info.circle.fill",
                                     color: .indigo, title: L("關於 WristPlay"))
                     }
+                    .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
                 }
             }
             .listStyle(.insetGrouped)
-            .contentMargins(.horizontal, 8, for: .scrollContent)
-            .listRowInsets(EdgeInsets(top: 4, leading: 10, bottom: 4, trailing: 10))
             .listSectionSpacing(.compact)
             .environment(\.defaultMinListRowHeight, 44)
             .navigationTitle("WristPlay")
