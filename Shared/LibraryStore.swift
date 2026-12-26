@@ -13,7 +13,7 @@ final class LibraryStore: ObservableObject {
 
     init() {
         let savedQuality = UserDefaults.standard.integer(forKey: "quality")
-        quality = savedQuality == 0 ? 360 : savedQuality
+        quality = [360, 480, 720].contains(savedQuality) ? savedQuality : 480
         favorites = Self.load(key: favoritesKey)
         history = Self.load(key: historyKey)
     }

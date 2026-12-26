@@ -235,9 +235,7 @@ struct PlayerView: View {
                     Picker("畫質", selection: $library.quality) {
                         Text("360p").tag(360)
                         Text("480p").tag(480)
-                        #if os(iOS)
                         Text("720p").tag(720)
-                        #endif
                     }
 #if os(iOS)
                     .pickerStyle(.segmented)
