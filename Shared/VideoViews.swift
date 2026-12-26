@@ -223,6 +223,7 @@ struct StoredListView: View {
     }
 
     var body: some View {
+        Group {
 #if os(iOS)
         ScrollView {
             VStack(spacing: 24) {
@@ -285,6 +286,7 @@ struct StoredListView: View {
         .scrollContentBackground(.hidden)
         .background(Theme.background)
 #endif
+        }
         .navigationTitle(title)
         .navigationDestination(item: $selected) { video in
             PlayerView(video: video)

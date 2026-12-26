@@ -161,6 +161,7 @@ struct LanguagePickerView: View {
     @AppStorage("appLanguage") private var appLanguage = AppLanguage.current.rawValue
 
     var body: some View {
+        Group {
 #if os(iOS)
         ScrollView {
             VStack(spacing: 24) {
@@ -209,6 +210,7 @@ struct LanguagePickerView: View {
             }
         }
 #endif
+        }
         .navigationTitle(L("語言"))
     }
 }
