@@ -1,6 +1,7 @@
 import SwiftUI
 import AVKit
 import AVFoundation
+import Combine
 
 @MainActor
 final class PlayerModel: ObservableObject {
@@ -17,6 +18,11 @@ final class PlayerModel: ObservableObject {
     /// take ~13-18s, so the waiting screen shows elapsed time + stage text
     /// instead of looking stuck.
     @Published var loadingElapsedSeconds = 0
+    /// True once a real frame is on screen; poster+spinner stay until then.
+    @Published var hasFirstFrame = false
+    /// Buffering stall after first frame (waitingToPlayAtSpecifiedRate).
+    @Published var isBuffering = false
+    var showLoadingOverlay: Bool { isLoading || isBuffering || (!hasFirstFrame && errorMessage == nil) }
 
     var loadingStageText: String {
         switch loadingElapsedSeconds {
@@ -34,6 +40,8 @@ final class PlayerModel: ObservableObject {
     private var tempFiles: [URL] = []
     private var loadTask: Task<Void, Never>?
     private var loadingClockTask: Task<Void, Never>?
+    private var monitorTask: Task<Void, Never>?
+    private var cancellables: Set<AnyCancellable> = []
 
     private func startLoadingClock() {
         loadingClockTask?.cancel()
@@ -69,6 +77,8 @@ final class PlayerModel: ObservableObject {
 
     func stop() {
         loadTask?.cancel()
+        monitorTask?.cancel()
+        cancellables.removeAll()
         stopLoadingClock()
         player?.pause()
         player = nil
@@ -111,6 +121,10 @@ final class PlayerModel: ObservableObject {
         errorMessage = nil
         diagnosticMessage = nil
         downloadProgress = nil
+        hasFirstFrame = false
+        isBuffering = false
+        monitorTask?.cancel()
+        cancellables.removeAll()
         player?.pause()
         player = nil
         cleanupTempFiles()
@@ -175,9 +189,11 @@ final class PlayerModel: ObservableObject {
 #endif
                 player = newPlayer
                 newPlayer.play()
-                if await waitUntilReady(item: item) {
+                if await waitUntilFirstFrame(player: newPlayer, item: item) {
                     isLoading = false
+                    isBuffering = false
                     stopLoadingClock()
+                    startStallMonitor(player: newPlayer)
                     return
                 }
                 let code = item.error.map { let e = $0 as NSError; return " \(e.domain) \(e.code)" } ?? ""
@@ -224,19 +240,35 @@ final class PlayerModel: ObservableObject {
         return nil
     }
 
-    private func waitUntilReady(item: AVPlayerItem) async -> Bool {
-        for _ in 0..<30 {
+    /// Loading UI stays until a frame is actually playing: readyToPlay
+    /// alone still shows black while the first segment buffers (server
+    /// HLS can take >20s), so also require playing/currentTime>0.
+    /// 60s timeout before declaring failure.
+    private func waitUntilFirstFrame(player: AVPlayer, item: AVPlayerItem) async -> Bool {
+        for _ in 0..<240 {
             if Task.isCancelled { return false }
-            switch item.status {
-            case .readyToPlay:
+            if item.status == .failed { return false }
+            let t = player.currentTime().seconds
+            if item.status == .readyToPlay,
+               player.timeControlStatus == .playing || (t.isFinite && t > 0.1) {
+                hasFirstFrame = true
                 return true
-            case .failed:
-                return false
-            default:
-                try? await Task.sleep(nanoseconds: 400_000_000)
             }
+            try? await Task.sleep(nanoseconds: 250_000_000)
         }
-        return item.status == .readyToPlay
+        return false
+    }
+
+    private func startStallMonitor(player: AVPlayer) {
+        monitorTask?.cancel()
+        cancellables.removeAll()
+        player.publisher(for: \.timeControlStatus)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] status in
+                guard let self else { return }
+                self.isBuffering = status == .waitingToPlayAtSpecifiedRate && self.hasFirstFrame
+            }
+            .store(in: &cancellables)
     }
 
     struct StageError: Error {
@@ -420,7 +452,23 @@ struct PlayerView: View {
             if let player = model.player {
                 VideoPlayer(player: player)
                     .ignoresSafeArea()
+                    .opacity(model.hasFirstFrame ? 1 : 0)
                 watchOverlay
+                if model.showLoadingOverlay {
+                    VStack(spacing: 8) {
+                        ProgressView().tint(.white)
+                        Text(model.loadingStageText)
+                            .font(.caption2).foregroundStyle(.white)
+                            .multilineTextAlignment(.center)
+                        if !model.hasFirstFrame {
+                            Text(L10nFormat.waited(seconds: model.loadingElapsedSeconds))
+                                .font(.caption2).foregroundStyle(Theme.secondaryText)
+                        }
+                    }
+                    .padding(10)
+                    .background(.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 12))
+                    .padding(.horizontal, 12)
+                }
             } else if model.isLoading {
                 VStack(spacing: 10) {
                     ProgressView()
@@ -524,7 +572,7 @@ struct PlayerView: View {
             // Video pinned edge-to-edge under the nav bar, 16:9.
             ZStack {
                 Color.black
-                if model.player == nil, let thumb = video.thumbnailURL {
+                if !model.hasFirstFrame, let thumb = video.thumbnailURL {
                     AsyncImage(url: thumb) { image in
                         image.resizable().scaledToFill()
                     } placeholder: { Color.black }
@@ -533,7 +581,9 @@ struct PlayerView: View {
                 }
                 if let player = model.player {
                     VideoPlayer(player: player)
-                } else if model.isLoading {
+                        .opacity(model.hasFirstFrame ? 1 : 0)
+                }
+                if model.showLoadingOverlay {
                     VStack(spacing: 8) {
                         ProgressView()
                             .tint(.white)
@@ -542,11 +592,15 @@ struct PlayerView: View {
                             .foregroundStyle(.white)
                             .multilineTextAlignment(.center)
                             .padding(.horizontal, 24)
-                        Text(L10nFormat.waited(seconds: model.loadingElapsedSeconds))
-                            .font(.caption)
-                            .foregroundStyle(Theme.secondaryText)
+                        if !model.hasFirstFrame {
+                            Text(L10nFormat.waited(seconds: model.loadingElapsedSeconds))
+                                .font(.caption)
+                                .foregroundStyle(Theme.secondaryText)
+                        }
                     }
-                } else {
+                    .padding(12)
+                    .background(.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 12))
+                } else if model.errorMessage != nil {
                     // Compact error inside the video area.
                     VStack(spacing: 8) {
                         Image(systemName: "play.slash.fill")
