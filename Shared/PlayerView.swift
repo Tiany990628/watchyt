@@ -70,9 +70,13 @@ final class PlayerModel: ObservableObject {
         if let hlsURL = info.hlsURL {
             attempts.append(("HLS", {
                 let item = AVPlayerItem(url: hlsURL)
+#if os(iOS)
+                // preferredMaximumResolution does not exist on watchOS;
+                // the watch relies on HLS adaptive bitrate there.
                 if !info.isLive {
                     item.preferredMaximumResolution = CGSize(width: quality * 16 / 9, height: quality)
                 }
+#endif
                 return item
             }))
         }
@@ -153,9 +157,14 @@ final class PlayerModel: ObservableObject {
 
     private static func compositionItem(videoURL: URL, audioURL: URL,
                                         durationSeconds: Double?) async throws -> AVPlayerItem {
+#if os(iOS)
         let headers = ["User-Agent":
             "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)"]
-        let options = [AVURLAssetHTTPHeaderFieldsKey: headers]
+        let options: [String: Any]? = [AVURLAssetHTTPHeaderFieldsKey: headers]
+#else
+        // AVURLAssetHTTPHeaderFieldsKey is unavailable on watchOS.
+        let options: [String: Any]? = nil
+#endif
         let videoAsset = AVURLAsset(url: videoURL, options: options)
         let audioAsset = AVURLAsset(url: audioURL, options: options)
         async let videoTracks = videoAsset.loadTracks(withMediaType: .video)
@@ -178,10 +187,10 @@ final class PlayerModel: ObservableObject {
             throw YouTubeError.noStream
         }
         let videoRange = CMTimeRange(start: .zero,
-                                     duration: clampedDuration(target, track: videoTrack))
+                                     duration: await clampedDuration(target, track: videoTrack))
         try compositionVideo.insertTimeRange(videoRange, of: videoTrack, at: .zero)
         let audioRange = CMTimeRange(start: .zero,
-                                     duration: clampedDuration(target, track: audioTrack))
+                                     duration: await clampedDuration(target, track: audioTrack))
         try compositionAudio.insertTimeRange(audioRange, of: audioTrack, at: .zero)
         if let transform = try? await videoTrack.load(.preferredTransform) {
             compositionVideo.preferredTransform = transform
@@ -189,9 +198,9 @@ final class PlayerModel: ObservableObject {
         return AVPlayerItem(asset: composition)
     }
 
-    private static func clampedDuration(_ target: CMTime, track: AVAssetTrack) -> CMTime {
-        let trackDuration = track.timeRange.duration
-        guard trackDuration.isNumeric, trackDuration > .zero else { return target }
+    private static func clampedDuration(_ target: CMTime, track: AVAssetTrack) async -> CMTime {
+        guard let trackDuration = try? await track.load(.timeRange).duration,
+              trackDuration.isNumeric, trackDuration > .zero else { return target }
         return min(target, trackDuration)
     }
 }
@@ -300,24 +309,17 @@ struct PlayerView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(library.isFavorite(video) ? "取消收藏" : "收藏")
 
-                Menu {
-                    ForEach([360, 480, 720], id: \.self) { quality in
-                        Button {
-                            library.quality = quality
-                        } label: {
-                            if library.quality == quality {
-                                Label("\(quality)p", systemImage: "checkmark")
-                            } else {
-                                Text("\(quality)p")
-                            }
-                        }
-                    }
+                // Menu is unavailable on watchOS; tapping cycles quality.
+                Button {
+                    library.quality = library.quality == 360 ? 480
+                        : library.quality == 480 ? 720 : 360
                 } label: {
                     Text("\(library.quality)p")
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(.white)
                 }
-                .accessibilityLabel("畫質 \(library.quality)p")
+                .buttonStyle(.plain)
+                .accessibilityLabel("畫質 \(library.quality)p，點按切換")
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 7)
