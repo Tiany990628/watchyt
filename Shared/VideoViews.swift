@@ -195,11 +195,24 @@ struct ResultsView: View {
 /// A stored list (favorites / history) with empty state.
 struct StoredListView: View {
     let title: String
-    let videos: [VideoItem]
     let emptySymbol: String
     let emptyMessage: String
     var onClear: (() -> Void)?
+    // Snapshot taken once on entry. The live library arrays must not feed
+    // this list: PlayerView records history shortly after appearing, and
+    // mutating/reordering the list underneath an active push made SwiftUI
+    // push a second copy of this page on top of the player.
+    @State private var videos: [VideoItem]
     @State private var selected: VideoItem?
+
+    init(title: String, videos: [VideoItem], emptySymbol: String,
+         emptyMessage: String, onClear: (() -> Void)? = nil) {
+        self.title = title
+        self.emptySymbol = emptySymbol
+        self.emptyMessage = emptyMessage
+        self.onClear = onClear
+        _videos = State(initialValue: videos)
+    }
 
     private var rowBackground: Color {
 #if os(iOS)
@@ -219,7 +232,7 @@ struct StoredListView: View {
 #endif
             } else {
                 ForEach(videos) { video in
-                    Button { selected = video } label: {
+                    Button { if selected == nil { selected = video } } label: {
                         VideoRow(video: video)
                     }
                     .buttonStyle(.plain)
@@ -227,6 +240,7 @@ struct StoredListView: View {
                 }
                 if let onClear {
                     Button(role: .destructive) {
+                        videos = []
                         onClear()
                     } label: {
                         Label(L("清除全部"), systemImage: "trash")

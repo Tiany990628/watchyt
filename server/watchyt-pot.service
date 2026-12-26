@@ -1,0 +1,25 @@
+[Unit]
+Description=WatchYT PO token sidecar (bgutils-js)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Environment=WATCHYT_HTTP_PROXY=http://127.0.0.1:7890
+Environment=WATCHYT_POT_PORT=9444
+ExecStart=/opt/node24/bin/node /opt/watchyt-yt/pot.cjs --serve
+Restart=on-failure
+RestartSec=5
+Nice=10
+CPUQuota=40%
+MemoryMax=320M
+TasksMax=64
+StandardOutput=journal
+StandardError=journal
+LogRateLimitIntervalSec=60
+LogRateLimitBurst=100
+NoNewPrivileges=true
+ProtectSystem=strict
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
