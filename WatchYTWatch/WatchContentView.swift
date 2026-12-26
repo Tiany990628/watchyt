@@ -68,7 +68,7 @@ struct WatchContentView: View {
             .environment(\.defaultMinListRowHeight, 42)
             .scrollContentBackground(.hidden)
             .background(Color.black)
-            .navigationTitle("WatchYT")
+            .navigationTitle("WristPlay")
         }
     }
 }
