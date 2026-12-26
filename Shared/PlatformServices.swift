@@ -68,7 +68,7 @@ enum BilibiliService {
             headers: apiHeaders)
         guard (json["code"] as? Int) == 0,
               let list = (json["data"] as? [String: Any])?["list"] as? [[String: Any]] else {
-            throw YouTubeError.notPlayable("Bilibili 熱門載入失敗，稍後再試一次。")
+            throw YouTubeError.notPlayable(L("Bilibili 熱門載入失敗，稍後再試一次。"))
         }
         return list.compactMap { item in
             guard let bvid = item["bvid"] as? String,
@@ -90,7 +90,7 @@ enum BilibiliService {
             headers: apiHeaders)
         guard (json["code"] as? Int) == 0,
               let groups = (json["data"] as? [String: Any])?["result"] as? [[String: Any]] else {
-            throw YouTubeError.notPlayable("Bilibili 搜尋失敗，稍後再試一次。")
+            throw YouTubeError.notPlayable(L("Bilibili 搜尋失敗，稍後再試一次。"))
         }
         var results: [VideoItem] = []
         for group in groups where (group["result_type"] as? String) == "video" {
@@ -133,7 +133,7 @@ enum BilibiliService {
               let page = (pageJSON["data"] as? [[String: Any]])?.first,
               let cid = page["cid"] as? Int else {
             throw YouTubeError.playbackFailed(
-                message: "這支 Bilibili 影片目前無法播放，可能是地區限制或已下架。",
+                message: L("這支 Bilibili 影片目前無法播放，可能是地區限制或已下架。"),
                 diagnostics: "Bilibili pagelist 失敗")
         }
 
@@ -170,7 +170,7 @@ enum BilibiliService {
         }
         if info.muxedURLsByHeight.isEmpty {
             throw YouTubeError.playbackFailed(
-                message: "這支 Bilibili 影片目前拿不到可播放的串流，可能是地區限制。",
+                message: L("這支 Bilibili 影片目前拿不到可播放的串流，可能是地區限制。"),
                 diagnostics: info.diagnostics.joined(separator: "・"))
         }
         info.diagnostics.append("Bilibili 整合串流")
@@ -223,7 +223,7 @@ enum DouyinService {
             timeout: 30)
         guard (json["ok"] as? Bool) == true,
               let videos = json["videos"] as? [[String: Any]] else {
-            throw YouTubeError.notPlayable("抖音推薦載入失敗，稍後再試一次。")
+            throw YouTubeError.notPlayable(L("抖音推薦載入失敗，稍後再試一次。"))
         }
         let items: [VideoItem] = videos.compactMap { item in
             guard let id = item["id"] as? String,
@@ -245,7 +245,7 @@ enum DouyinService {
                 streamURL: playURL)
         }
         if items.isEmpty {
-            throw YouTubeError.notPlayable("抖音推薦目前沒有影片，稍後再試一次。")
+            throw YouTubeError.notPlayable(L("抖音推薦目前沒有影片，稍後再試一次。"))
         }
         return items
     }
@@ -259,7 +259,7 @@ enum DouyinService {
             "User-Agent": PlatformServices.desktopUA
         ])
         guard let words = (json["data"] as? [String: Any])?["word_list"] as? [[String: Any]] else {
-            throw YouTubeError.notPlayable("抖音熱搜榜載入失敗，稍後再試一次。")
+            throw YouTubeError.notPlayable(L("抖音熱搜榜載入失敗，稍後再試一次。"))
         }
         return words.enumerated().compactMap { index, item in
             guard let word = item["word"] as? String else { return nil }
@@ -288,7 +288,7 @@ enum DouyinService {
         guard let source = video.sourceURL,
               let encoded = source.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else {
             throw YouTubeError.playbackFailed(
-                message: "沒有抖音連結可以解析，重新貼一次分享連結。",
+                message: L("沒有抖音連結可以解析，重新貼一次分享連結。"),
                 diagnostics: "抖音 無連結")
         }
         let json = try await PlatformServices.getJSON(
@@ -305,7 +305,7 @@ enum DouyinService {
               let raw = item["url"] as? String,
               let url = URL(string: raw) else {
             throw YouTubeError.playbackFailed(
-                message: "這個抖音連結裡沒有影片（可能是圖文作品）。",
+                message: L("這個抖音連結裡沒有影片（可能是圖文作品）。"),
                 diagnostics: "抖音 無影片項目")
         }
         var info = PlaybackInfo()

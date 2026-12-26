@@ -4,6 +4,7 @@ import AVFoundation
 @main
 struct WatchYTApp: App {
     @StateObject private var library = LibraryStore()
+    @AppStorage("appLanguage") private var appLanguage = AppLanguage.current.rawValue
 
     init() {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
@@ -13,6 +14,7 @@ struct WatchYTApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .id(appLanguage)
                 .environmentObject(library)
                 .preferredColorScheme(.dark)
                 .tint(Theme.accent)

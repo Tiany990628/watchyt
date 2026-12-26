@@ -63,14 +63,14 @@ struct Category: Identifiable, Hashable {
 }
 
 enum Categories {
-    static let all: [Category] = [
-        Category(name: "熱門音樂", query: "台灣熱門音樂 MV", symbol: "music.note"),
-        Category(name: "新聞", query: "台灣新聞 最新", symbol: "newspaper.fill"),
-        Category(name: "遊戲", query: "熱門遊戲實況", symbol: "gamecontroller.fill"),
-        Category(name: "搞笑", query: "搞笑影片 精選", symbol: "face.smiling.fill"),
-        Category(name: "科技", query: "科技新聞 開箱評測", symbol: "cpu.fill"),
-        Category(name: "直播", query: "新聞直播 LIVE", symbol: "dot.radiowaves.left.and.right")
-    ]
+    static var all: [Category] { [
+        Category(name: L("熱門音樂"), query: "台灣熱門音樂 MV", symbol: "music.note"),
+        Category(name: L("新聞"), query: "台灣新聞 最新", symbol: "newspaper.fill"),
+        Category(name: L("遊戲"), query: "熱門遊戲實況", symbol: "gamecontroller.fill"),
+        Category(name: L("搞笑"), query: "搞笑影片 精選", symbol: "face.smiling.fill"),
+        Category(name: L("科技"), query: "科技新聞 開箱評測", symbol: "cpu.fill"),
+        Category(name: L("直播"), query: "新聞直播 LIVE", symbol: "dot.radiowaves.left.and.right")
+    ] }
 }
 
 enum Theme {

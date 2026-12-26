@@ -18,7 +18,7 @@ struct WatchContentView: View {
                 NavigationLink {
                     DouyinHomeView()
                 } label: {
-                    PlatformRow(symbol: "music.note", color: .black, title: "抖音",
+                    PlatformRow(symbol: "music.note", color: .black, title: L("抖音"),
                                 iconBorder: true)
                 }
                 .listRowBackground(Color.black)
@@ -34,30 +34,38 @@ struct WatchContentView: View {
 
                 NavigationLink {
                     StoredListView(
-                        title: "收藏",
+                        title: L("收藏"),
                         videos: library.favorites,
                         emptySymbol: "heart",
-                        emptyMessage: "在播放頁按「收藏」，影片就會出現在這裡。"
+                        emptyMessage: L("在播放頁按「收藏」，影片就會出現在這裡。")
                     )
                 } label: {
-                    PlatformRow(symbol: "heart.fill", color: .red, title: "收藏")
+                    PlatformRow(symbol: "heart.fill", color: .red, title: L("收藏"))
                 }
                 .listRowBackground(Color.black)
 
                 NavigationLink {
                     StoredListView(
-                        title: "觀看紀錄",
+                        title: L("觀看紀錄"),
                         videos: library.history,
                         emptySymbol: "clock.arrow.circlepath",
-                        emptyMessage: "你看過的影片會自動記錄在這裡。",
+                        emptyMessage: L("你看過的影片會自動記錄在這裡。"),
                         onClear: { library.clearHistory() }
                     )
                 } label: {
-                    PlatformRow(symbol: "clock.fill", color: .gray, title: "觀看紀錄")
+                    PlatformRow(symbol: "clock.fill", color: .gray, title: L("觀看紀錄"))
+                }
+                .listRowBackground(Color.black)
+
+                NavigationLink {
+                    LanguagePickerView()
+                } label: {
+                    PlatformRow(symbol: "globe", color: .blue, title: L("語言"))
                 }
                 .listRowBackground(Color.black)
             }
             .listStyle(.plain)
+            .environment(\.defaultMinListRowHeight, 42)
             .scrollContentBackground(.hidden)
             .background(Color.black)
             .navigationTitle("WatchYT")
@@ -76,7 +84,7 @@ struct PlatformRow: View {
             Image(systemName: symbol)
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(.white)
-                .frame(width: 36, height: 36)
+                .frame(width: 34, height: 34)
                 .background(color, in: Circle())
                 .overlay {
                     if iconBorder {
@@ -86,9 +94,11 @@ struct PlatformRow: View {
             Text(title)
                 .font(.body.weight(.semibold))
                 .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
             Spacer(minLength: 0)
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, 3)
         .contentShape(Rectangle())
     }
 }
@@ -100,7 +110,7 @@ struct YouTubeHomeView: View {
     var body: some View {
         List {
             Section {
-                TextField("搜尋影片", text: $searchText)
+                TextField(L("搜尋影片"), text: $searchText)
                     .submitLabel(.search)
                     .onSubmit {
                         let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -111,12 +121,12 @@ struct YouTubeHomeView: View {
                     .listRowBackground(Theme.card)
             }
 
-            Section("分類") {
+            Section(L("分類")) {
                 ForEach(Categories.all) { category in
                     NavigationLink {
-                        ResultsView(title: category.name, query: category.query)
+                        ResultsView(title: L(category.name), query: category.query)
                     } label: {
-                        Label(category.name, systemImage: category.symbol)
+                        Label(L(category.name), systemImage: category.symbol)
                             .font(.body.weight(.semibold))
                     }
                     .listRowBackground(Theme.card)

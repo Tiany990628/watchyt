@@ -21,11 +21,11 @@ final class PlayerModel: ObservableObject {
     var loadingStageText: String {
         switch loadingElapsedSeconds {
         case ..<5:
-            return "載入影片中…"
+            return L("載入影片中…")
         case ..<30:
-            return "伺服器準備串流中，第一次載入較久"
+            return L("伺服器準備串流中，第一次載入較久")
         default:
-            return "還在載入，網路慢時會更久，可返回換一部"
+            return L("還在載入，網路慢時會更久，可返回換一部")
         }
     }
 
@@ -197,9 +197,9 @@ final class PlayerModel: ObservableObject {
         isLoading = false
         stopLoadingClock()
         if currentVideo?.platform == .douyin, currentVideo?.streamURL != nil {
-            errorMessage = "影片串流載入失敗，抖音連結可能已過期。回推薦列表重新選一部，或按「再試一次」。"
+            errorMessage = L("影片串流載入失敗，抖音連結可能已過期。回推薦列表重新選一部，或按「再試一次」。")
         } else {
-            errorMessage = "影片串流載入失敗，可能是網路不穩或這部影片被限制。按「再試一次」，或換一部影片。"
+            errorMessage = L("影片串流載入失敗，可能是網路不穩或這部影片被限制。按「再試一次」，或換一部影片。")
         }
         let lines = info.diagnostics + failures
         diagnosticMessage = lines.isEmpty ? nil : lines.joined(separator: "・")
@@ -425,11 +425,11 @@ struct PlayerView: View {
                         .foregroundStyle(.white)
                         .multilineTextAlignment(.center)
                         .lineLimit(3)
-                    Text(model.downloadProgress.map { "載入中 \(Int($0 * 100))%" } ?? model.loadingStageText)
+                    Text(model.downloadProgress.map { L10nFormat.loading(percent: Int($0 * 100)) } ?? model.loadingStageText)
                         .font(.caption2)
                         .foregroundStyle(Theme.secondaryText)
                         .multilineTextAlignment(.center)
-                    Text("已等待 \(model.loadingElapsedSeconds) 秒")
+                    Text(L10nFormat.waited(seconds: model.loadingElapsedSeconds))
                         .font(.caption2)
                         .foregroundStyle(Theme.secondaryText.opacity(0.8))
                 }
@@ -456,11 +456,12 @@ struct PlayerView: View {
                                 .font(.caption2)
                                 .foregroundStyle(Theme.secondaryText.opacity(0.8))
                                 .multilineTextAlignment(.center)
+                                .lineLimit(3)
                         }
                         Button {
                             model.load(video: video, quality: library.quality)
                         } label: {
-                            Label("再試一次", systemImage: "arrow.clockwise")
+                            Label(L("再試一次"), systemImage: "arrow.clockwise")
                         }
                         .buttonStyle(.borderedProminent)
                         .tint(Theme.accent)
@@ -486,7 +487,7 @@ struct PlayerView: View {
                         .foregroundStyle(library.isFavorite(video) ? Theme.accent : .white)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(library.isFavorite(video) ? "取消收藏" : "收藏")
+                .accessibilityLabel(library.isFavorite(video) ? L("取消收藏") : L("收藏"))
 
                 // Menu is unavailable on watchOS; tapping cycles quality.
                 Button {
@@ -498,7 +499,7 @@ struct PlayerView: View {
                         .foregroundStyle(.white)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("畫質 \(library.quality)p，點按切換")
+                .accessibilityLabel(L10nFormat.qualityAccessibility(quality: library.quality))
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 7)
@@ -511,99 +512,125 @@ struct PlayerView: View {
     // MARK: - iPhone: 16:9 player page
 
 #if os(iOS)
+    @State private var showDiagnostic = false
+
     private var phoneBody: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                ZStack {
-                    Color.black
-                    if let player = model.player {
-                        VideoPlayer(player: player)
-                    } else if model.isLoading {
-                        VStack(spacing: 10) {
-                            ProgressView()
-                                .tint(.white)
-                            Text(model.downloadProgress.map { "載入中 \(Int($0 * 100))%" } ?? model.loadingStageText)
-                                .font(.footnote)
-                                .foregroundStyle(.white)
-                                .multilineTextAlignment(.center)
-                                .padding(.horizontal, 16)
-                            Text("已等待 \(model.loadingElapsedSeconds) 秒")
-                                .font(.caption)
-                                .foregroundStyle(Theme.secondaryText)
-                        }
-                    } else {
-                        Image(systemName: "play.slash.fill")
-                            .font(.largeTitle)
-                            .foregroundStyle(Theme.secondaryText)
-                    }
-                }
-                .aspectRatio(16 / 9, contentMode: .fit)
-                .clipShape(RoundedRectangle(cornerRadius: 12))
-
-                if let errorMessage = model.errorMessage {
+        VStack(spacing: 0) {
+            // Video pinned edge-to-edge under the nav bar, 16:9.
+            ZStack {
+                Color.black
+                if let player = model.player {
+                    VideoPlayer(player: player)
+                } else if model.isLoading {
                     VStack(spacing: 8) {
-                        ErrorStateView(message: errorMessage) {
-                            model.load(video: video, quality: library.quality)
-                        }
-                        if let diagnosticMessage = model.diagnosticMessage {
-                            Text(diagnosticMessage)
-                                .font(.caption2)
-                                .foregroundStyle(Theme.secondaryText)
-                                .multilineTextAlignment(.center)
-                        }
-                    }
-                }
-
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(model.resolvedTitle ?? video.title)
-                        .font(.headline)
-                        .foregroundStyle(.white)
-                    HStack(spacing: 8) {
-                        if model.isLive || video.isLive {
-                            Text("直播中")
-                                .font(.caption2.bold())
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background(Theme.accent)
-                                .foregroundStyle(.white)
-                                .clipShape(RoundedRectangle(cornerRadius: 4))
-                        }
-                        Text(model.resolvedAuthor ?? video.channel)
+                        ProgressView()
+                            .tint(.white)
+                        Text(model.downloadProgress.map { L10nFormat.loading(percent: Int($0 * 100)) } ?? model.loadingStageText)
+                            .font(.footnote)
+                            .foregroundStyle(.white)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 24)
+                        Text(L10nFormat.waited(seconds: model.loadingElapsedSeconds))
                             .font(.caption)
                             .foregroundStyle(Theme.secondaryText)
-                            .lineLimit(1)
                     }
-                }
-
-                HStack(spacing: 10) {
-                    Button {
-                        library.toggleFavorite(video)
-                    } label: {
-                        Label(library.isFavorite(video) ? "已收藏" : "收藏",
-                              systemImage: library.isFavorite(video) ? "heart.fill" : "heart")
+                } else {
+                    // Compact error inside the video area.
+                    VStack(spacing: 8) {
+                        Image(systemName: "play.slash.fill")
+                            .font(.title2)
+                            .foregroundStyle(Theme.secondaryText)
+                        Text(model.errorMessage ?? L("影片串流載入失敗。"))
+                            .font(.footnote)
+                            .foregroundStyle(.white)
+                            .multilineTextAlignment(.center)
+                            .lineLimit(3)
+                            .padding(.horizontal, 24)
+                        Button {
+                            model.load(video: video, quality: library.quality)
+                        } label: {
+                            Label(L("再試一次"), systemImage: "arrow.clockwise")
+                                .font(.footnote.weight(.semibold))
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(Theme.accent)
+                        .controlSize(.small)
                     }
-                    .buttonStyle(.bordered)
-                    .tint(library.isFavorite(video) ? Theme.accent : .white)
-
-                    Spacer()
-
-                    Text("畫質")
-                        .font(.caption)
-                        .foregroundStyle(Theme.secondaryText)
-                    Picker("畫質", selection: $library.quality) {
-                        Text("360p").tag(360)
-                        Text("480p").tag(480)
-                        Text("720p").tag(720)
-                    }
-                    .pickerStyle(.segmented)
-                    .frame(maxWidth: 190)
+                    .padding(.vertical, 12)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
+            .aspectRatio(16 / 9, contentMode: .fit)
+            .frame(maxWidth: .infinity)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(model.resolvedTitle ?? video.title)
+                            .font(.headline)
+                            .foregroundStyle(.primary)
+                            .lineLimit(2)
+                        HStack(spacing: 8) {
+                            if model.isLive || video.isLive {
+                                Text(L("直播中"))
+                                    .font(.caption2.bold())
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(Theme.accent)
+                                    .foregroundStyle(.white)
+                                    .clipShape(RoundedRectangle(cornerRadius: 4))
+                            }
+                            Text(model.resolvedAuthor ?? video.channel)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                    }
+
+                    HStack(spacing: 10) {
+                        Button {
+                            library.toggleFavorite(video)
+                        } label: {
+                            Label(library.isFavorite(video) ? L("已收藏") : L("收藏"),
+                                  systemImage: library.isFavorite(video) ? "heart.fill" : "heart")
+                                .font(.subheadline.weight(.semibold))
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(library.isFavorite(video) ? Theme.accent : .primary)
+
+                        Spacer()
+
+                        Text(L("畫質"))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Picker(L("畫質"), selection: $library.quality) {
+                            Text("360p").tag(360)
+                            Text("480p").tag(480)
+                            Text("720p").tag(720)
+                        }
+                        .pickerStyle(.segmented)
+                        .frame(width: 168)
+                    }
+
+                    if let diagnosticMessage = model.diagnosticMessage {
+                        DisclosureGroup(isExpanded: $showDiagnostic) {
+                            Text(diagnosticMessage)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        } label: {
+                            Text(L("診斷"))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 12)
+                .padding(.bottom, 24)
+            }
         }
-        .background(Theme.background)
-        .navigationTitle("播放")
+        .background(Color(.systemBackground))
+        .navigationTitle(L("播放"))
         .navigationBarTitleDisplayMode(.inline)
     }
 #endif

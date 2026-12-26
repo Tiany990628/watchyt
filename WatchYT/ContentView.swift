@@ -13,93 +13,101 @@ struct ContentView: View {
                     NavigationLink {
                         PasteLinkView()
                     } label: {
-                        SettingsRow(symbol: "link", color: .red, title: "貼上影片連結播放")
+                        SettingsRow(symbol: "link", color: .red, title: L("貼上影片連結播放"))
                     }
                     NavigationLink {
                         QualityView()
                     } label: {
                         SettingsRow(symbol: "rectangle.on.rectangle.angled",
-                                    color: .blue, title: "預設畫質",
+                                    color: .blue, title: L("預設畫質"),
                                     value: "\(library.quality)p")
                     }
                 } header: {
-                    Text("播放")
+                    Text(L("播放"))
                 }
 
                 Section {
                     NavigationLink {
                         StoredListView(
-                            title: "收藏",
+                            title: L("收藏"),
                             videos: library.favorites,
                             emptySymbol: "heart",
-                            emptyMessage: "在播放頁按「收藏」，影片就會出現在這裡。"
+                            emptyMessage: L("在播放頁按「收藏」，影片就會出現在這裡。")
                         )
                     } label: {
-                        SettingsRow(symbol: "heart.fill", color: .pink, title: "收藏")
+                        SettingsRow(symbol: "heart.fill", color: .pink, title: L("收藏"))
                     }
                     NavigationLink {
                         StoredListView(
-                            title: "觀看紀錄",
+                            title: L("觀看紀錄"),
                             videos: library.history,
                             emptySymbol: "clock.arrow.circlepath",
-                            emptyMessage: "你看過的影片會自動記錄在這裡。",
+                            emptyMessage: L("你看過的影片會自動記錄在這裡。"),
                             onClear: { library.clearHistory() }
                         )
                     } label: {
                         SettingsRow(symbol: "clock.arrow.circlepath",
-                                    color: .orange, title: "觀看紀錄")
+                                    color: .orange, title: L("觀看紀錄"))
                     }
                 } header: {
-                    Text("我的")
+                    Text(L("我的"))
                 }
 
                 Section {
                     HStack {
                         SettingsRow(symbol: "play.rectangle.fill", color: .red,
-                                    title: "YouTube", value: "搜尋・分類")
+                                    title: "YouTube", value: L("搜尋・分類"))
                         Spacer()
                     }
                     HStack {
                         SettingsRow(symbol: "music.note", color: .black,
-                                    title: "抖音", value: "推薦・熱搜榜")
+                                    title: L("抖音"), value: L("推薦・熱搜榜"))
                         Spacer()
                     }
                     HStack {
                         SettingsRow(symbol: "tv.fill",
                                     color: Color(red: 0.98, green: 0.45, blue: 0.62),
-                                    title: "Bilibili", value: "熱門・搜尋")
+                                    title: "Bilibili", value: L("熱門・搜尋"))
                         Spacer()
                     }
                 } header: {
-                    Text("手錶平台")
+                    Text(L("手錶平台"))
                 }
 
                 Section {
                     HStack {
                         SettingsRow(symbol: "person.crop.circle.fill",
-                                    color: .gray, title: "帳號", value: "免登入")
+                                    color: .gray, title: L("帳號"), value: L("免登入"))
                         Spacer()
+                    NavigationLink {
+                        LanguagePickerView()
+                    } label: {
+                        SettingsRow(symbol: "globe", color: .blue, title: L("語言"),
+                                    value: AppLanguage.current.displayName)
                     }
                     NavigationLink {
                         HelpView()
                     } label: {
-                        SettingsRow(symbol: "applewatch", color: .green, title: "手錶安裝說明")
+                        SettingsRow(symbol: "applewatch", color: .green, title: L("使用說明"))
                     }
                     NavigationLink {
                         AboutView()
                     } label: {
                         SettingsRow(symbol: "info.circle.fill",
-                                    color: .indigo, title: "關於 WatchYT")
+                                    color: .indigo, title: L("關於 WatchYT"))
                     }
                 } header: {
-                    Text("說明")
+                    Text(L("說明"))
                 }
             }
             .listStyle(.insetGrouped)
+            .listSectionSpacing(.compact)
+            .environment(\.defaultMinListRowHeight, 44)
             .navigationTitle("WatchYT")
             .navigationBarTitleDisplayMode(.large)
         }
         .preferredColorScheme(.dark)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
 }
@@ -120,13 +128,18 @@ struct SettingsRow: View {
                 .frame(width: 29, height: 29)
                 .background(color, in: RoundedRectangle(cornerRadius: 7))
             Text(title)
+                .font(.body)
                 .foregroundStyle(.primary)
+                .lineLimit(1)
             if let value {
-                Spacer()
+                Spacer(minLength: 8)
                 Text(value)
+                    .font(.body)
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
         }
+        .frame(minHeight: 36)
     }
 }
 
@@ -138,7 +151,7 @@ struct PasteLinkView: View {
     var body: some View {
         List {
             Section {
-                TextField("YouTube／抖音／Bilibili 連結", text: $linkText)
+                TextField(L("YouTube／抖音／Bilibili 連結"), text: $linkText)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .keyboardType(.URL)
@@ -147,7 +160,7 @@ struct PasteLinkView: View {
                 Button {
                     playLink()
                 } label: {
-                    Label("播放這個連結", systemImage: "play.fill")
+                    Label(L("播放這個連結"), systemImage: "play.fill")
                 }
                 .disabled(linkText.trimmingCharacters(in: .whitespaces).isEmpty)
                 if let linkError {
@@ -156,11 +169,13 @@ struct PasteLinkView: View {
                         .foregroundStyle(Theme.accent)
                 }
             } footer: {
-                Text("YouTube（一般影片、Shorts、直播）、抖音、Bilibili 連結都可以，整段分享文字貼上來也行。")
+                Text(L("YouTube（一般影片、Shorts、直播）、抖音、Bilibili 連結都可以，整段分享文字貼上來也行。"))
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle("貼上連結播放")
+        .listSectionSpacing(.compact)
+        .environment(\.defaultMinListRowHeight, 44)
+        .navigationTitle(L("貼上連結播放"))
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $linkVideo) { video in
             PlayerView(video: video)
@@ -169,7 +184,7 @@ struct PasteLinkView: View {
 
     private func playLink() {
         guard let item = VideoLinkParser.makeVideoItem(from: linkText) else {
-            linkError = "看不懂這個連結，請貼上完整的 YouTube、抖音或 Bilibili 影片連結。"
+            linkError = L("看不懂這個連結，請貼上完整的 YouTube、抖音或 Bilibili 影片連結。")
             return
         }
         linkError = nil
@@ -189,7 +204,7 @@ struct QualityView: View {
                     } label: {
                         HStack {
                             Text("\(quality)p")
-                                .foregroundStyle(.white)
+                                .foregroundStyle(.primary)
                             Spacer()
                             if library.quality == quality {
                                 Image(systemName: "checkmark")
@@ -200,11 +215,13 @@ struct QualityView: View {
                     }
                 }
             } footer: {
-                Text("手錶螢幕本身不到 720p，480p 通常最順；720p 畫面更銳利，但比較耗電和流量。部分影片只有較低畫質的整合串流時，會自動用能播的最高畫質。")
+                Text(L("手錶螢幕本身不到 720p，480p 通常最順；720p 畫面更銳利，但比較耗電和流量。部分影片只有較低畫質的整合串流時，會自動用能播的最高畫質。"))
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle("預設畫質")
+        .listSectionSpacing(.compact)
+        .environment(\.defaultMinListRowHeight, 44)
+        .navigationTitle(L("預設畫質"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -212,28 +229,25 @@ struct QualityView: View {
 struct HelpView: View {
     var body: some View {
         List {
-            Section("在 Apple Watch 上看") {
+            Section(L("在 Apple Watch 上看")) {
                 helpRow(symbol: "applewatch",
-                        title: "手錶 App 跟著一起裝",
-                        message: "WatchYT 的手錶版就包在這個 App 裡。用 SideStore 裝好 iPhone 版之後，打開 iPhone 的「Watch」App →「我的手錶」，往下找到 WatchYT，按「安裝」就會裝到手錶上。")
-                helpRow(symbol: "exclamationmark.triangle.fill",
-                        title: "手錶版裝不上去時",
-                        message: "原版 SideStore 不一定會幫手錶版簽名，可能出現進度跑完又變回「安裝」的情況。那不是 WatchYT 壞掉，是安裝工具的限制，需要換能簽手錶版的安裝方式。")
+                        title: L("安裝手錶版"),
+                        message: L("打開 iPhone 的「Watch」App，進入「我的手錶」，往下找到 WatchYT，按「安裝」即可將手錶版裝到 Apple Watch。"))
                 helpRow(symbol: "wifi",
-                        title: "手錶需要網路",
-                        message: "播放時手錶要連得到網路：帶著 iPhone 在身邊，或手錶自己連 Wi-Fi／行動網路都可以。")
+                        title: L("手錶需要網路"),
+                        message: L("播放時手錶要連得到網路：帶著 iPhone 在身邊，或手錶自己連 Wi-Fi／行動網路都可以。"))
                 helpRow(symbol: "speaker.wave.2.fill",
-                        title: "聲音",
-                        message: "建議戴 AirPods 或藍牙耳機，聲音會清楚很多；轉動數位錶冠可以調音量。")
-            }
-            Section("簽名期限") {
-                helpRow(symbol: "calendar.badge.clock",
-                        title: "每 7 天重新簽一次",
-                        message: "免費 Apple ID 簽的 App 7 天後會過期打不開。在期限前打開 SideStore 按「Refresh All」重新整理，續命 iPhone 版。")
+                        title: L("聲音"),
+                        message: L("建議戴 AirPods 或藍牙耳機，聲音會清楚很多；轉動數位錶冠可以調音量。"))
+                helpRow(symbol: "rectangle.on.rectangle.angled",
+                        title: L("畫質與流量"),
+                        message: L("手錶播放預設 480p 已高於手錶螢幕解析度；720p 更銳利，但較耗電與流量，可在預設畫質中調整。"))
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle("手錶安裝說明")
+        .listSectionSpacing(.compact)
+        .environment(\.defaultMinListRowHeight, 44)
+        .navigationTitle(L("使用說明"))
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -243,12 +257,12 @@ struct HelpView: View {
                 .foregroundStyle(Theme.accent)
                 .frame(width: 28)
             VStack(alignment: .leading, spacing: 4) {
-                Text(title)
+                Text(L(title))
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.white)
-                Text(message)
+                    .foregroundStyle(.primary)
+                Text(L(message))
                     .font(.footnote)
-                    .foregroundStyle(Theme.secondaryText)
+                    .foregroundStyle(.secondary)
             }
         }
         .padding(.vertical, 4)
@@ -259,7 +273,7 @@ struct AboutView: View {
     private var versionText: String {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
-        return "版本 \(version) (\(build))"
+        return "\(L("版本")) \(version) (\(build))"
     }
 
     var body: some View {
@@ -274,7 +288,7 @@ struct AboutView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("WatchYT")
                             .font(.headline)
-                            .foregroundStyle(.white)
+                            .foregroundStyle(.primary)
                         Text(versionText)
                             .font(.footnote)
                             .foregroundStyle(Theme.secondaryText)
@@ -282,13 +296,18 @@ struct AboutView: View {
                 }
                             }
             Section {
-                Text("自己做的免費 YouTube 播放器，免登入、無訂閱、無廣告。不是 YouTube 官方 App；年齡限制、地區限制或需要登入的影片沒辦法播放。")
+                Text(L("WatchYT 讓你在 Apple Watch 上觀看 YouTube、抖音與 Bilibili 影片：搜尋、分類瀏覽、推薦與熱搜、收藏與觀看紀錄，全螢幕播放，支援 360p／480p／720p 畫質。iPhone 版提供貼上連結播放、預設畫質與語言設定。"))
                     .font(.footnote)
-                    .foregroundStyle(Theme.secondaryText)
+                    .foregroundStyle(.secondary)
+                Text(L("部分影片受年齡、地區或版權限制，可能無法播放。"))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle("關於 WatchYT")
+        .listSectionSpacing(.compact)
+        .environment(\.defaultMinListRowHeight, 44)
+        .navigationTitle(L("關於 WatchYT"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }

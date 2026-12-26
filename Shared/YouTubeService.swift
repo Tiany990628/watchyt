@@ -16,9 +16,9 @@ enum YouTubeError: LocalizedError {
         case .playbackFailed(let message, _):
             return message
         case .noStream:
-            return "這部影片目前拿不到可播放的串流，可能是年齡限制、地區限制或需要登入。換一部試試。"
+            return L("這部影片目前拿不到可播放的串流，可能是年齡限制、地區限制或需要登入。換一部試試。")
         case .badResponse:
-            return "YouTube 回傳的資料看不懂，請稍後再試一次。"
+            return L("YouTube 回傳的資料看不懂，請稍後再試一次。")
         }
     }
 
@@ -76,7 +76,7 @@ enum YouTubeService {
         collectVideoRenderers(in: json) { renderer in
             guard let id = renderer["videoId"] as? String, !seen.contains(id) else { return }
             seen.insert(id)
-            let title = runsText(renderer["title"]) ?? "未命名影片"
+            let title = runsText(renderer["title"]) ?? L("未命名影片")
             let channel = runsText(renderer["ownerText"]) ?? runsText(renderer["shortBylineText"]) ?? ""
             let duration = (renderer["lengthText"] as? [String: Any])?["simpleText"] as? String
             let badges = (renderer["badges"] as? [[String: Any]]) ?? []
@@ -88,7 +88,7 @@ enum YouTubeService {
                 id: id,
                 title: title,
                 channel: channel,
-                durationText: duration ?? (isLiveBadge ? "直播中" : ""),
+                durationText: duration ?? (isLiveBadge ? L("直播中") : ""),
                 isLive: isLiveBadge || duration == nil && title.uppercased().contains("LIVE")
             ))
         }
@@ -193,21 +193,21 @@ enum YouTubeService {
         let diagnostics = merged.diagnostics.joined(separator: "・")
         if sawOK {
             throw YouTubeError.playbackFailed(
-                message: "這部影片目前拿不到可播放的串流，可能是年齡限制、地區限制或需要登入。換一部試試。",
+                message: L("這部影片目前拿不到可播放的串流，可能是年齡限制、地區限制或需要登入。換一部試試。"),
                 diagnostics: diagnostics)
         }
         throw YouTubeError.playbackFailed(
-            message: "這部影片目前無法播放，可能是年齡限制、地區限制或需要登入。換一部試試。",
+            message: L("這部影片目前無法播放，可能是年齡限制、地區限制或需要登入。換一部試試。"),
             diagnostics: diagnostics)
     }
 
     private static func shortStatus(_ status: String?) -> String {
         switch status {
-        case "LOGIN_REQUIRED": return "需要登入"
-        case "UNPLAYABLE": return "無法播放"
-        case "ERROR": return "找不到影片"
-        case "LIVE_STREAM_OFFLINE": return "直播已結束"
-        default: return "無法播放"
+        case "LOGIN_REQUIRED": return L("需要登入")
+        case "UNPLAYABLE": return L("無法播放")
+        case "ERROR": return L("找不到影片")
+        case "LIVE_STREAM_OFFLINE": return L("直播已結束")
+        default: return L("無法播放")
         }
     }
 

@@ -22,7 +22,7 @@ struct VideoRow: View {
                 .clipShape(RoundedRectangle(cornerRadius: 8))
 
                 if video.isLive {
-                    Text("直播")
+                    Text(L("直播"))
                         .font(.caption2.bold())
                         .padding(.horizontal, 5)
                         .padding(.vertical, 2)
@@ -46,7 +46,7 @@ struct VideoRow: View {
                 Text(video.title)
                     .font(titleFont)
                     .foregroundStyle(.white)
-                    .lineLimit(3)
+                    .lineLimit(2)
                     .multilineTextAlignment(.leading)
                 if !video.channel.isEmpty {
                     Text(video.channel)
@@ -57,7 +57,7 @@ struct VideoRow: View {
             }
             Spacer(minLength: 0)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 2)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(video.title)，\(video.channel)\(video.isLive ? "，直播中" : "")")
@@ -86,9 +86,9 @@ struct EmptyStateView: View {
     let message: String
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 8) {
             Image(systemName: symbol)
-                .font(.largeTitle)
+                .font(.title2)
                 .foregroundStyle(Theme.secondaryText)
             Text(title)
                 .font(.headline)
@@ -99,7 +99,7 @@ struct EmptyStateView: View {
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 32)
+        .padding(.vertical, 20)
         .padding(.horizontal, 16)
     }
 }
@@ -109,9 +109,9 @@ struct ErrorStateView: View {
     let retry: () -> Void
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 8) {
             Image(systemName: "wifi.exclamationmark")
-                .font(.largeTitle)
+                .font(.title2)
                 .foregroundStyle(Theme.accent)
             Text(message)
                 .font(.footnote)
@@ -120,13 +120,13 @@ struct ErrorStateView: View {
             Button {
                 retry()
             } label: {
-                Label("再試一次", systemImage: "arrow.clockwise")
+                Label(L("再試一次"), systemImage: "arrow.clockwise")
             }
             .buttonStyle(.borderedProminent)
             .tint(Theme.accent)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 28)
+        .padding(.vertical, 16)
         .padding(.horizontal, 16)
     }
 }
@@ -145,7 +145,7 @@ struct ResultsView: View {
             if isLoading {
                 HStack(spacing: 10) {
                     ProgressView()
-                    Text("載入中…")
+                    Text(L("載入中…"))
                         .foregroundStyle(Theme.secondaryText)
                 }
                 .listRowBackground(Theme.background)
@@ -154,8 +154,8 @@ struct ResultsView: View {
                     .listRowBackground(Theme.background)
             } else if videos.isEmpty {
                 EmptyStateView(symbol: "magnifyingglass",
-                               title: "找不到影片",
-                               message: "換個關鍵字再搜尋看看。")
+                               title: L("找不到影片"),
+                               message: L("換個關鍵字再搜尋看看。"))
                     .listRowBackground(Theme.background)
             } else {
                 ForEach(videos) { video in
@@ -211,8 +211,9 @@ struct StoredListView: View {
     var body: some View {
         List {
             if videos.isEmpty {
-                EmptyStateView(symbol: emptySymbol, title: "還沒有內容", message: emptyMessage)
+                EmptyStateView(symbol: emptySymbol, title: L("還沒有內容"), message: emptyMessage)
                     .listRowBackground(rowBackground)
+                    .listRowSeparator(.hidden)
             } else {
                 ForEach(videos) { video in
                     NavigationLink(value: video) {
@@ -224,7 +225,7 @@ struct StoredListView: View {
                     Button(role: .destructive) {
                         onClear()
                     } label: {
-                        Label("清除全部", systemImage: "trash")
+                        Label(L("清除全部"), systemImage: "trash")
                     }
                     .listRowBackground(rowBackground)
                 }
@@ -232,6 +233,8 @@ struct StoredListView: View {
         }
 #if os(iOS)
         .listStyle(.insetGrouped)
+        .listSectionSpacing(.compact)
+        .environment(\.defaultMinListRowHeight, 44)
 #else
         .listStyle(.plain)
         .scrollContentBackground(.hidden)

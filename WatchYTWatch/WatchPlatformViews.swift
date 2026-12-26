@@ -12,7 +12,7 @@ struct BilibiliHomeView: View {
     var body: some View {
         List {
             Section {
-                TextField("搜尋 Bilibili", text: $searchText)
+                TextField(L("搜尋 Bilibili"), text: $searchText)
                     .submitLabel(.search)
                     .onSubmit {
                         let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -23,11 +23,11 @@ struct BilibiliHomeView: View {
                     .listRowBackground(Theme.card)
             }
 
-            Section("熱門") {
+            Section(L("熱門")) {
                 if isLoading {
                     HStack(spacing: 8) {
                         ProgressView()
-                        Text("載入中…")
+                        Text(L("載入中…"))
                             .foregroundStyle(Theme.secondaryText)
                     }
                     .listRowBackground(Color.black)
@@ -81,7 +81,7 @@ struct BilibiliSearchView: View {
             if isLoading {
                 HStack(spacing: 8) {
                     ProgressView()
-                    Text("載入中…")
+                    Text(L("載入中…"))
                         .foregroundStyle(Theme.secondaryText)
                 }
                 .listRowBackground(Color.black)
@@ -90,8 +90,8 @@ struct BilibiliSearchView: View {
                     .listRowBackground(Color.black)
             } else if videos.isEmpty {
                 EmptyStateView(symbol: "magnifyingglass",
-                               title: "找不到影片",
-                               message: "換個關鍵字再搜尋看看。")
+                               title: L("找不到影片"),
+                               message: L("換個關鍵字再搜尋看看。"))
                     .listRowBackground(Color.black)
             } else {
                 ForEach(videos) { video in
@@ -131,8 +131,8 @@ struct BilibiliSearchView: View {
 
 struct DouyinHomeView: View {
     private enum Tab: String, CaseIterable {
-        case feed = "推薦"
-        case hot = "熱搜"
+        case feed = L("推薦")
+        case hot = L("熱搜")
     }
 
     @State private var tab: Tab = .feed
@@ -175,7 +175,7 @@ struct DouyinHomeView: View {
         }
         .scrollContentBackground(.hidden)
         .background(Color.black)
-        .navigationTitle("抖音")
+        .navigationTitle(L("抖音"))
         .navigationDestination(for: VideoItem.self) { video in
             PlayerView(video: video)
         }
@@ -189,11 +189,11 @@ struct DouyinHomeView: View {
 
     @ViewBuilder
     private var feedSection: some View {
-        Section("推薦") {
+        Section(L("推薦")) {
             if isLoadingFeed {
                 HStack(spacing: 8) {
                     ProgressView()
-                    Text("載入推薦中…")
+                    Text(L("載入推薦中…"))
                         .foregroundStyle(Theme.secondaryText)
                 }
                 .listRowBackground(Color.black)
@@ -210,7 +210,7 @@ struct DouyinHomeView: View {
                 Button {
                     Task { await loadFeed() }
                 } label: {
-                    Label("換一批", systemImage: "arrow.clockwise")
+                    Label(L("換一批"), systemImage: "arrow.clockwise")
                         .foregroundStyle(.white)
                 }
                 .listRowBackground(Theme.card)
@@ -220,11 +220,11 @@ struct DouyinHomeView: View {
 
     @ViewBuilder
     private var hotSection: some View {
-        Section("熱搜榜") {
+        Section(L("熱搜榜")) {
             if isLoadingHot {
                 HStack(spacing: 8) {
                     ProgressView()
-                    Text("載入中…")
+                    Text(L("載入中…"))
                         .foregroundStyle(Theme.secondaryText)
                 }
                 .listRowBackground(Color.black)
@@ -309,11 +309,11 @@ struct DouyinHotDetailView: View {
                     .font(.headline)
                     .foregroundStyle(.white)
                     .listRowBackground(Color.black)
-                Text("熱搜第 \(hot.rank) 名・\(hot.hotText)")
+                Text(L10nFormat.hotRank(rank: hot.rank, hotText: hot.hotText))
                     .font(.caption)
                     .foregroundStyle(Theme.secondaryText)
                     .listRowBackground(Color.black)
-                Text("熱搜還不能直接點開看影片；回「推薦」分頁有可以直接播放的影片。")
+                Text(L("熱搜還不能直接點開看影片；回「推薦」分頁有可以直接播放的影片。"))
                     .font(.caption2)
                     .foregroundStyle(Theme.secondaryText)
                     .listRowBackground(Color.black)
@@ -322,6 +322,6 @@ struct DouyinHotDetailView: View {
         }
         .scrollContentBackground(.hidden)
         .background(Color.black)
-        .navigationTitle("熱搜")
+        .navigationTitle(L("熱搜"))
     }
 }
