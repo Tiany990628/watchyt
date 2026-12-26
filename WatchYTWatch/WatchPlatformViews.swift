@@ -130,9 +130,16 @@ struct BilibiliSearchView: View {
 // 貼連結播放只在 iPhone 版（手錶上貼連結不實際）。
 
 struct DouyinHomeView: View {
-    private enum Tab: String, CaseIterable {
-        case feed = L("推薦")
-        case hot = L("熱搜")
+    private enum Tab: CaseIterable {
+        case feed
+        case hot
+
+        var title: String {
+            switch self {
+            case .feed: return L("推薦")
+            case .hot: return L("熱搜")
+            }
+        }
     }
 
     @State private var tab: Tab = .feed
@@ -153,7 +160,7 @@ struct DouyinHomeView: View {
                         Button {
                             tab = value
                         } label: {
-                            Text(value.rawValue)
+                            Text(value.title)
                                 .font(.footnote.weight(.semibold))
                                 .foregroundStyle(tab == value ? .black : .white)
                                 .frame(maxWidth: .infinity)

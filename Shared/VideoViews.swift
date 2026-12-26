@@ -213,7 +213,9 @@ struct StoredListView: View {
             if videos.isEmpty {
                 EmptyStateView(symbol: emptySymbol, title: L("還沒有內容"), message: emptyMessage)
                     .listRowBackground(rowBackground)
+#if os(iOS)
                     .listRowSeparator(.hidden)
+#endif
             } else {
                 ForEach(videos) { video in
                     NavigationLink(value: video) {
