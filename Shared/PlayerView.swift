@@ -7,6 +7,7 @@ final class PlayerModel: ObservableObject {
     @Published var player: AVPlayer?
     @Published var isLoading = true
     @Published var errorMessage: String?
+    @Published var diagnosticMessage: String?
     @Published var resolvedTitle: String?
     @Published var resolvedAuthor: String?
     @Published var isLive = false
@@ -37,6 +38,7 @@ final class PlayerModel: ObservableObject {
     private func performLoad(video: VideoItem, quality: Int) async {
         isLoading = true
         errorMessage = nil
+        diagnosticMessage = nil
         do {
             let fetched = try await YouTubeService.fetchPlayback(videoID: video.id)
             if Task.isCancelled { return }
@@ -49,49 +51,47 @@ final class PlayerModel: ObservableObject {
             if Task.isCancelled { return }
             isLoading = false
             errorMessage = error.localizedDescription
+            diagnosticMessage = (error as? YouTubeError)?.diagnostics
         }
     }
 
     private func buildPlayer(from info: PlaybackInfo, quality: Int) async {
         isLoading = true
         errorMessage = nil
+        diagnosticMessage = nil
         player?.pause()
         player = nil
 
-        // Preferred route per platform. Live always uses HLS.
-        // Watch: separate video+audio composition so the chosen quality is exact.
-        // iPhone: HLS with a resolution cap (most reliable seeking/buffering).
-        var attempts: [() async throws -> AVPlayerItem] = []
-        #if os(watchOS)
-        if !info.isLive, let videoURL = pickVideoURL(info, quality: quality), let audioURL = info.audioURL {
-            attempts.append { try await Self.compositionItem(videoURL: videoURL, audioURL: audioURL) }
-        }
+        // Candidate order: HLS (adaptive, quality-capped) → muxed progressive
+        // → separate video+audio composition. The composition route is last:
+        // YouTube's adaptive streams are fragmented MP4 and AVPlayer
+        // compositions of them are unreliable. Live is HLS-only in practice.
+        var attempts: [(label: String, make: () async throws -> AVPlayerItem)] = []
         if let hlsURL = info.hlsURL {
-            attempts.append { AVPlayerItem(url: hlsURL) }
-        }
-        if let muxedURL = info.muxedURL {
-            attempts.append { AVPlayerItem(url: muxedURL) }
-        }
-        #else
-        if let hlsURL = info.hlsURL {
-            attempts.append {
+            attempts.append(("HLS", {
                 let item = AVPlayerItem(url: hlsURL)
-                item.preferredMaximumResolution = CGSize(width: quality * 16 / 9, height: quality)
+                if !info.isLive {
+                    item.preferredMaximumResolution = CGSize(width: quality * 16 / 9, height: quality)
+                }
                 return item
-            }
+            }))
         }
-        if let videoURL = pickVideoURL(info, quality: quality), let audioURL = info.audioURL {
-            attempts.append { try await Self.compositionItem(videoURL: videoURL, audioURL: audioURL) }
+        if !info.isLive, let muxedURL = pickMuxedURL(info, quality: quality) {
+            attempts.append(("整合串流", { AVPlayerItem(url: muxedURL) }))
         }
-        if let muxedURL = info.muxedURL {
-            attempts.append { AVPlayerItem(url: muxedURL) }
+        if !info.isLive, let videoURL = pickVideoURL(info, quality: quality), let audioURL = info.audioURL {
+            let duration = info.durationSeconds
+            attempts.append(("分離串流", {
+                try await Self.compositionItem(videoURL: videoURL, audioURL: audioURL,
+                                               durationSeconds: duration)
+            }))
         }
-        #endif
 
+        var failures: [String] = []
         for attempt in attempts {
             if Task.isCancelled { return }
             do {
-                let item = try await attempt()
+                let item = try await attempt.make()
                 let newPlayer = AVPlayer(playerItem: item)
 #if os(iOS)
                 newPlayer.allowsExternalPlayback = true
@@ -102,15 +102,30 @@ final class PlayerModel: ObservableObject {
                     isLoading = false
                     return
                 }
+                failures.append("\(attempt.label) 載入失敗")
                 newPlayer.pause()
                 player = nil
             } catch {
+                failures.append("\(attempt.label) 載入失敗")
                 continue
             }
         }
         if Task.isCancelled { return }
         isLoading = false
         errorMessage = "影片串流載入失敗，可能是網路不穩或這部影片被限制。按「再試一次」，或換一部影片。"
+        let lines = info.diagnostics + failures
+        diagnosticMessage = lines.isEmpty ? nil : lines.joined(separator: "・")
+    }
+
+    private func pickMuxedURL(_ info: PlaybackInfo, quality: Int) -> URL? {
+        let heights = info.muxedURLsByHeight.keys.sorted()
+        if let atOrBelow = heights.last(where: { $0 <= quality }) {
+            return info.muxedURLsByHeight[atOrBelow]
+        }
+        if let closest = heights.first {
+            return info.muxedURLsByHeight[closest]
+        }
+        return nil
     }
 
     private func pickVideoURL(_ info: PlaybackInfo, quality: Int) -> URL? {
@@ -122,7 +137,7 @@ final class PlayerModel: ObservableObject {
     }
 
     private func waitUntilReady(item: AVPlayerItem) async -> Bool {
-        for _ in 0..<60 {
+        for _ in 0..<30 {
             if Task.isCancelled { return false }
             switch item.status {
             case .readyToPlay:
@@ -130,34 +145,54 @@ final class PlayerModel: ObservableObject {
             case .failed:
                 return false
             default:
-                try? await Task.sleep(nanoseconds: 500_000_000)
+                try? await Task.sleep(nanoseconds: 400_000_000)
             }
         }
         return item.status == .readyToPlay
     }
 
-    private static func compositionItem(videoURL: URL, audioURL: URL) async throws -> AVPlayerItem {
-        let videoAsset = AVURLAsset(url: videoURL)
-        let audioAsset = AVURLAsset(url: audioURL)
+    private static func compositionItem(videoURL: URL, audioURL: URL,
+                                        durationSeconds: Double?) async throws -> AVPlayerItem {
+        let headers = ["User-Agent":
+            "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)"]
+        let options = [AVURLAssetHTTPHeaderFieldsKey: headers]
+        let videoAsset = AVURLAsset(url: videoURL, options: options)
+        let audioAsset = AVURLAsset(url: audioURL, options: options)
         async let videoTracks = videoAsset.loadTracks(withMediaType: .video)
         async let audioTracks = audioAsset.loadTracks(withMediaType: .audio)
-        async let duration = videoAsset.load(.duration)
-        let (loadedVideoTracks, loadedAudioTracks, loadedDuration) = try await (videoTracks, audioTracks, duration)
+        let (loadedVideoTracks, loadedAudioTracks) = try await (videoTracks, audioTracks)
         guard let videoTrack = loadedVideoTracks.first, let audioTrack = loadedAudioTracks.first else {
             throw YouTubeError.noStream
         }
+        // Fragmented-MP4 asset durations misread (often double), so trust the
+        // length YouTube reports, clamped to each track's own range.
+        let reported = durationSeconds.flatMap {
+            $0 > 0 ? CMTime(seconds: $0, preferredTimescale: 600) : nil
+        }
+        let assetDuration = try await videoAsset.load(.duration)
+        let target = reported ?? assetDuration
+
         let composition = AVMutableComposition()
         guard let compositionVideo = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid),
               let compositionAudio = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else {
             throw YouTubeError.noStream
         }
-        let range = CMTimeRange(start: .zero, duration: loadedDuration)
-        try compositionVideo.insertTimeRange(range, of: videoTrack, at: .zero)
-        let audioDuration = try await audioAsset.load(.duration)
-        let audioRange = CMTimeRange(start: .zero, duration: min(audioDuration, loadedDuration))
+        let videoRange = CMTimeRange(start: .zero,
+                                     duration: clampedDuration(target, track: videoTrack))
+        try compositionVideo.insertTimeRange(videoRange, of: videoTrack, at: .zero)
+        let audioRange = CMTimeRange(start: .zero,
+                                     duration: clampedDuration(target, track: audioTrack))
         try compositionAudio.insertTimeRange(audioRange, of: audioTrack, at: .zero)
-        compositionVideo.preferredTransform = try await videoTrack.load(.preferredTransform)
+        if let transform = try? await videoTrack.load(.preferredTransform) {
+            compositionVideo.preferredTransform = transform
+        }
         return AVPlayerItem(asset: composition)
+    }
+
+    private static func clampedDuration(_ target: CMTime, track: AVAssetTrack) -> CMTime {
+        let trackDuration = track.timeRange.duration
+        guard trackDuration.isNumeric, trackDuration > .zero else { return target }
+        return min(target, trackDuration)
     }
 }
 
@@ -167,6 +202,135 @@ struct PlayerView: View {
     @StateObject private var model = PlayerModel()
 
     var body: some View {
+        Group {
+#if os(watchOS)
+            watchBody
+#else
+            phoneBody
+#endif
+        }
+        .onAppear {
+            library.recordHistory(video)
+            model.load(video: video, quality: library.quality)
+        }
+        .onDisappear {
+            model.stop()
+        }
+        .onChange(of: library.quality) { _, newQuality in
+            model.changeQuality(video: video, quality: newQuality)
+        }
+    }
+
+    // MARK: - Watch: fullscreen playback
+
+#if os(watchOS)
+    private var watchBody: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+
+            if let player = model.player {
+                VideoPlayer(player: player)
+                    .ignoresSafeArea()
+                watchOverlay
+            } else if model.isLoading {
+                VStack(spacing: 10) {
+                    ProgressView()
+                        .tint(.white)
+                    Text(model.resolvedTitle ?? video.title)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(3)
+                    Text("載入影片中…")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.secondaryText)
+                }
+                .padding(.horizontal, 12)
+            } else {
+                ScrollView {
+                    VStack(spacing: 10) {
+                        Image(systemName: "play.slash.fill")
+                            .font(.title2)
+                            .foregroundStyle(Theme.accent)
+                        Text(model.resolvedTitle ?? video.title)
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .multilineTextAlignment(.center)
+                            .lineLimit(2)
+                        if let errorMessage = model.errorMessage {
+                            Text(errorMessage)
+                                .font(.caption2)
+                                .foregroundStyle(Theme.secondaryText)
+                                .multilineTextAlignment(.center)
+                        }
+                        if let diagnosticMessage = model.diagnosticMessage {
+                            Text(diagnosticMessage)
+                                .font(.caption2)
+                                .foregroundStyle(Theme.secondaryText.opacity(0.8))
+                                .multilineTextAlignment(.center)
+                        }
+                        Button {
+                            model.load(video: video, quality: library.quality)
+                        } label: {
+                            Label("再試一次", systemImage: "arrow.clockwise")
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(Theme.accent)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 8)
+                }
+            }
+        }
+        .navigationTitle("")
+    }
+
+    /// Compact bottom overlay; the system playback chrome (pause/scrub/Done)
+    /// stays in charge of transport controls.
+    private var watchOverlay: some View {
+        VStack {
+            Spacer()
+            HStack(spacing: 14) {
+                Button {
+                    library.toggleFavorite(video)
+                } label: {
+                    Image(systemName: library.isFavorite(video) ? "heart.fill" : "heart")
+                        .foregroundStyle(library.isFavorite(video) ? Theme.accent : .white)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(library.isFavorite(video) ? "取消收藏" : "收藏")
+
+                Menu {
+                    ForEach([360, 480, 720], id: \.self) { quality in
+                        Button {
+                            library.quality = quality
+                        } label: {
+                            if library.quality == quality {
+                                Label("\(quality)p", systemImage: "checkmark")
+                            } else {
+                                Text("\(quality)p")
+                            }
+                        }
+                    }
+                } label: {
+                    Text("\(library.quality)p")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.white)
+                }
+                .accessibilityLabel("畫質 \(library.quality)p")
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 7)
+            .background(.black.opacity(0.45), in: Capsule())
+            .padding(.bottom, 6)
+        }
+    }
+#endif
+
+    // MARK: - iPhone: 16:9 player page
+
+#if os(iOS)
+    private var phoneBody: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 ZStack {
@@ -191,14 +355,22 @@ struct PlayerView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 12))
 
                 if let errorMessage = model.errorMessage {
-                    ErrorStateView(message: errorMessage) {
-                        model.load(video: video, quality: library.quality)
+                    VStack(spacing: 8) {
+                        ErrorStateView(message: errorMessage) {
+                            model.load(video: video, quality: library.quality)
+                        }
+                        if let diagnosticMessage = model.diagnosticMessage {
+                            Text(diagnosticMessage)
+                                .font(.caption2)
+                                .foregroundStyle(Theme.secondaryText)
+                                .multilineTextAlignment(.center)
+                        }
                     }
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
                     Text(model.resolvedTitle ?? video.title)
-                        .font(titleFont)
+                        .font(.headline)
                         .foregroundStyle(.white)
                     HStack(spacing: 8) {
                         if model.isLive || video.isLive {
@@ -237,53 +409,16 @@ struct PlayerView: View {
                         Text("480p").tag(480)
                         Text("720p").tag(720)
                     }
-#if os(iOS)
                     .pickerStyle(.segmented)
-#endif
-                    .frame(maxWidth: qualityPickerWidth)
+                    .frame(maxWidth: 190)
                 }
             }
-            .padding(.horizontal, horizontalPadding)
+            .padding(.horizontal, 16)
             .padding(.vertical, 10)
         }
         .background(Theme.background)
         .navigationTitle("播放")
-        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        #endif
-        .onAppear {
-            library.recordHistory(video)
-            model.load(video: video, quality: library.quality)
-        }
-        .onDisappear {
-            model.stop()
-        }
-        .onChange(of: library.quality) { _, newQuality in
-            model.changeQuality(video: video, quality: newQuality)
-        }
     }
-
-    private var titleFont: Font {
-        #if os(watchOS)
-        return .footnote.weight(.semibold)
-        #else
-        return .headline
-        #endif
-    }
-
-    private var horizontalPadding: CGFloat {
-        #if os(watchOS)
-        return 4
-        #else
-        return 16
-        #endif
-    }
-
-    private var qualityPickerWidth: CGFloat {
-        #if os(watchOS)
-        return 110
-        #else
-        return 190
-        #endif
-    }
+#endif
 }

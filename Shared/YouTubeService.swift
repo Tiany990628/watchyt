@@ -3,6 +3,7 @@ import Foundation
 enum YouTubeError: LocalizedError {
     case network(String)
     case notPlayable(String)
+    case playbackFailed(message: String, diagnostics: String)
     case noStream
     case badResponse
 
@@ -12,27 +13,48 @@ enum YouTubeError: LocalizedError {
             return "連不上網路，請確認 iPhone 或手錶有網路後再試一次。(\(message))"
         case .notPlayable(let reason):
             return reason
+        case .playbackFailed(let message, _):
+            return message
         case .noStream:
             return "這部影片目前拿不到可播放的串流，可能是年齡限制、地區限制或需要登入。換一部試試。"
         case .badResponse:
             return "YouTube 回傳的資料看不懂，請稍後再試一次。"
         }
     }
+
+    var diagnostics: String? {
+        if case .playbackFailed(_, let diagnostics) = self, !diagnostics.isEmpty {
+            return diagnostics
+        }
+        return nil
+    }
 }
 
 struct PlaybackInfo {
-    var title: String
-    var author: String
-    var isLive: Bool
+    var title: String = ""
+    var author: String = ""
+    var isLive: Bool = false
+    var durationSeconds: Double?
     var hlsURL: URL?
+    /// height -> muxed (audio+video) progressive mp4 URL, e.g. itag 18 = 360p
+    var muxedURLsByHeight: [Int: URL] = [:]
     /// height (360/480/720) -> video-only mp4 URL
-    var videoURLsByHeight: [Int: URL]
+    var videoURLsByHeight: [Int: URL] = [:]
     var audioURL: URL?
-    var muxedURL: URL?
+    /// One short, screenshot-friendly line per client tried. No URLs or tokens.
+    var diagnostics: [String] = []
+
+    var hasCandidate: Bool {
+        hlsURL != nil || !muxedURLsByHeight.isEmpty
+            || (!videoURLsByHeight.isEmpty && audioURL != nil)
+    }
 }
 
 enum YouTubeService {
     private static let apiKey = "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8"
+    private static let webUserAgent =
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+        + "(KHTML, like Gecko) Chrome/120.0 Safari/537.36"
 
     // MARK: - Search
 
@@ -46,7 +68,7 @@ enum YouTubeService {
             ]],
             "query": query
         ]
-        let json = try await post(endpoint: "search", body: body)
+        let json = try await post(endpoint: "search", body: body, userAgent: webUserAgent)
         var results: [VideoItem] = []
         var seen = Set<String>()
         collectVideoRenderers(in: json) { renderer in
@@ -96,66 +118,114 @@ enum YouTubeService {
 
     // MARK: - Player
 
+    /// Collect stream candidates across several InnerTube clients.
+    ///
+    /// The IOS client is OK for most videos but, for VOD, returns neither an
+    /// HLS manifest nor muxed formats — only separate fragmented-MP4
+    /// video/audio, which AVPlayer compositions fail on. ANDROID_VR returns a
+    /// muxed progressive stream (itag 18) and TVHTML5 sometimes returns HLS,
+    /// but both are bot-gated from datacenter IPs; on a residential connection
+    /// they usually pass. So: try every client (stopping early only on HLS,
+    /// the best candidate), merge what each offers, and let the player prefer
+    /// HLS → muxed → adaptive composition.
     static func fetchPlayback(videoID: String) async throws -> PlaybackInfo {
-        var lastReason: String?
-        for client in [iosClient, androidClient] {
+        let visitorData = await fetchVisitorData()
+        var merged = PlaybackInfo()
+        var sawOK = false
+
+        for profile in playbackProfiles {
+            var context = profile.context
+            if let visitorData {
+                context["visitorData"] = visitorData
+            }
             let body: [String: Any] = [
-                "context": ["client": client],
+                "context": ["client": context],
                 "videoId": videoID,
-                "playbackContext": ["contentPlaybackContext": ["html5Preference": "HTML5_PREF_WANTS"]]
+                "contentCheckOk": true,
+                "racyCheckOk": true
             ]
             let json: [String: Any]
             do {
-                json = try await post(endpoint: "player", body: body)
-            } catch let error as YouTubeError {
-                throw error
+                json = try await post(endpoint: "player", body: body,
+                                      userAgent: profile.userAgent,
+                                      visitorData: visitorData, timeout: 12)
             } catch {
-                throw YouTubeError.network(error.localizedDescription)
-            }
-            let status = (json["playabilityStatus"] as? [String: Any])?["status"] as? String
-            if status != "OK" {
-                let reason = (json["playabilityStatus"] as? [String: Any])?["reason"] as? String
-                lastReason = friendlyReason(status: status, reason: reason)
+                merged.diagnostics.append("\(profile.label) 連線失敗")
                 continue
             }
-            if let info = parsePlayback(json) {
-                return info
+            let status = (json["playabilityStatus"] as? [String: Any])?["status"] as? String
+            guard status == "OK" else {
+                merged.diagnostics.append("\(profile.label) \(shortStatus(status))")
+                continue
             }
-            lastReason = nil
+            sawOK = true
+            let hadHLS = merged.hlsURL != nil
+            let hadMuxed = !merged.muxedURLsByHeight.isEmpty
+            merge(parsePlayback(json), into: &merged)
+            if merged.hlsURL != nil && !hadHLS {
+                merged.diagnostics.append("\(profile.label) HLS")
+                break // HLS is the best candidate; stop spending time.
+            } else if !merged.muxedURLsByHeight.isEmpty && !hadMuxed {
+                merged.diagnostics.append("\(profile.label) 整合串流")
+            } else if !merged.videoURLsByHeight.isEmpty {
+                merged.diagnostics.append("\(profile.label) 可播但無 HLS")
+            } else {
+                merged.diagnostics.append("\(profile.label) 可播但無串流")
+            }
         }
-        if let lastReason {
-            throw YouTubeError.notPlayable(lastReason)
+
+        if merged.hasCandidate {
+            return merged
         }
-        throw YouTubeError.noStream
+        let diagnostics = merged.diagnostics.joined(separator: "・")
+        if sawOK {
+            throw YouTubeError.playbackFailed(
+                message: "這部影片目前拿不到可播放的串流，可能是年齡限制、地區限制或需要登入。換一部試試。",
+                diagnostics: diagnostics)
+        }
+        throw YouTubeError.playbackFailed(
+            message: "這部影片目前無法播放，可能是年齡限制、地區限制或需要登入。換一部試試。",
+            diagnostics: diagnostics)
     }
 
-    private static func friendlyReason(status: String?, reason: String?) -> String {
+    private static func shortStatus(_ status: String?) -> String {
         switch status {
-        case "LOGIN_REQUIRED":
-            return "這部影片需要登入 YouTube 帳號才能看（可能是年齡限制），WatchYT 沒辦法播放。"
-        case "UNPLAYABLE":
-            if let reason, !reason.isEmpty {
-                return "這部影片目前無法播放：\(reason)"
-            }
-            return "這部影片目前無法播放，可能是地區限制或版權限制。"
-        case "ERROR":
-            return "找不到這部影片，可能已被刪除或設為私人。"
-        default:
-            if let reason, !reason.isEmpty { return "無法播放：\(reason)" }
-            return "這部影片目前無法播放，換一部試試。"
+        case "LOGIN_REQUIRED": return "需要登入"
+        case "UNPLAYABLE": return "無法播放"
+        case "ERROR": return "找不到影片"
+        case "LIVE_STREAM_OFFLINE": return "直播已結束"
+        default: return "無法播放"
         }
+    }
+
+    private static func merge(_ info: PlaybackInfo?, into merged: inout PlaybackInfo) {
+        guard let info else { return }
+        if merged.title.isEmpty { merged.title = info.title }
+        if merged.author.isEmpty { merged.author = info.author }
+        merged.isLive = merged.isLive || info.isLive
+        if merged.durationSeconds == nil { merged.durationSeconds = info.durationSeconds }
+        if merged.hlsURL == nil { merged.hlsURL = info.hlsURL }
+        for (height, url) in info.muxedURLsByHeight where merged.muxedURLsByHeight[height] == nil {
+            merged.muxedURLsByHeight[height] = url
+        }
+        for (height, url) in info.videoURLsByHeight where merged.videoURLsByHeight[height] == nil {
+            merged.videoURLsByHeight[height] = url
+        }
+        if merged.audioURL == nil { merged.audioURL = info.audioURL }
     }
 
     private static func parsePlayback(_ json: [String: Any]) -> PlaybackInfo? {
         guard let streaming = json["streamingData"] as? [String: Any] else { return nil }
         let details = json["videoDetails"] as? [String: Any]
-        let title = details?["title"] as? String ?? ""
-        let author = details?["author"] as? String ?? ""
-        let isLive = (details?["isLive"] as? Bool) ?? false
-        let hlsURL = (streaming["hlsManifestUrl"] as? String).flatMap(URL.init(string:))
+        var info = PlaybackInfo()
+        info.title = details?["title"] as? String ?? ""
+        info.author = details?["author"] as? String ?? ""
+        info.isLive = (details?["isLive"] as? Bool) ?? (details?["isLiveContent"] as? Bool) ?? false
+        if let length = details?["lengthSeconds"] as? String {
+            info.durationSeconds = Double(length)
+        }
+        info.hlsURL = (streaming["hlsManifestUrl"] as? String).flatMap(URL.init(string:))
 
-        var videoByHeight: [Int: URL] = [:]
-        var audioURL: URL?
         var audioBitrate = 0
         let adaptive = (streaming["adaptiveFormats"] as? [[String: Any]]) ?? []
         for format in adaptive {
@@ -164,73 +234,144 @@ enum YouTubeService {
                   let mime = format["mimeType"] as? String else { continue }
             if mime.hasPrefix("video/mp4"), mime.contains("avc1"),
                let height = format["height"] as? Int, [360, 480, 720].contains(height) {
-                if videoByHeight[height] == nil {
-                    videoByHeight[height] = url
+                if info.videoURLsByHeight[height] == nil {
+                    info.videoURLsByHeight[height] = url
                 }
             } else if mime.hasPrefix("audio/mp4") {
                 let bitrate = format["bitrate"] as? Int ?? 0
                 // Prefer the standard ~128k track (itag 140); avoid ultra-low or opus.
-                if audioURL == nil || (bitrate > audioBitrate && bitrate <= 160_000) {
-                    audioURL = url
+                if info.audioURL == nil || (bitrate > audioBitrate && bitrate <= 160_000) {
+                    info.audioURL = url
                     audioBitrate = bitrate
                 }
             }
         }
 
-        var muxedURL: URL?
         let formats = (streaming["formats"] as? [[String: Any]]) ?? []
         for format in formats {
-            if let urlString = format["url"] as? String, let url = URL(string: urlString) {
-                muxedURL = url
-                break
-            }
+            guard let urlString = format["url"] as? String,
+                  let url = URL(string: urlString),
+                  let mime = format["mimeType"] as? String,
+                  mime.hasPrefix("video/mp4") else { continue }
+            let height = (format["height"] as? Int) ?? inferredHeight(itag: format["itag"] as? Int)
+            guard let height, info.muxedURLsByHeight[height] == nil else { continue }
+            info.muxedURLsByHeight[height] = url
         }
 
-        if hlsURL == nil && videoByHeight.isEmpty && muxedURL == nil {
-            return nil
-        }
-        return PlaybackInfo(
-            title: title,
-            author: author,
-            isLive: isLive,
-            hlsURL: hlsURL,
-            videoURLsByHeight: videoByHeight,
-            audioURL: audioURL,
-            muxedURL: muxedURL
-        )
+        return info
     }
 
-    // MARK: - Clients / transport
+    private static func inferredHeight(itag: Int?) -> Int? {
+        switch itag {
+        case 18: return 360
+        case 22: return 720
+        case 59, 78: return 480
+        default: return nil
+        }
+    }
 
-    private static let iosClient: [String: Any] = [
-        "clientName": "IOS",
-        "clientVersion": "20.10.4",
-        "deviceModel": "iPhone16,2",
-        "osName": "iPhone",
-        "osVersion": "18.3.2.22D82",
-        "hl": "zh-TW",
-        "gl": "TW"
+    // MARK: - Visitor data
+
+    /// A fresh visitorData clears YouTube's soft bot-gating for the keyless
+    /// clients. Best effort: playback still proceeds without it.
+    private static func fetchVisitorData() async -> String? {
+        guard let url = URL(string: "https://www.youtube.com/") else { return nil }
+        var request = URLRequest(url: url)
+        request.setValue(webUserAgent, forHTTPHeaderField: "User-Agent")
+        request.timeoutInterval = 8
+        guard let (data, _) = try? await URLSession.shared.data(for: request),
+              let html = String(data: data, encoding: .utf8),
+              let start = html.range(of: "\"visitorData\":\"") else { return nil }
+        let rest = html[start.upperBound...]
+        guard let end = rest.range(of: "\"") else { return nil }
+        let token = String(rest[..<end.lowerBound])
+        return token.isEmpty ? nil : token
+    }
+
+    // MARK: - Client profiles / transport
+
+    private struct ClientProfile {
+        let label: String
+        let context: [String: Any]
+        let userAgent: String
+    }
+
+    private static let playbackProfiles: [ClientProfile] = [
+        ClientProfile(
+            label: "IOS",
+            context: [
+                "clientName": "IOS",
+                "clientVersion": "20.10.4",
+                "deviceMake": "Apple",
+                "deviceModel": "iPhone16,2",
+                "osName": "iPhone",
+                "osVersion": "18.3.2.22D82",
+                "utcOffsetMinutes": 0,
+                "hl": "zh-TW",
+                "gl": "TW"
+            ],
+            userAgent: "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)"
+        ),
+        ClientProfile(
+            label: "VR",
+            context: [
+                "clientName": "ANDROID_VR",
+                "clientVersion": "1.62.27",
+                "deviceMake": "Oculus",
+                "deviceModel": "Quest 3",
+                "osName": "Android",
+                "osVersion": "12L",
+                "androidSdkVersion": 32,
+                "utcOffsetMinutes": 0,
+                "hl": "zh-TW",
+                "gl": "TW"
+            ],
+            userAgent: "com.google.android.apps.youtube.vr.oculus/1.62.27 "
+                + "(Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip"
+        ),
+        ClientProfile(
+            label: "TV",
+            context: [
+                "clientName": "TVHTML5",
+                "clientVersion": "7.20250120.19.00",
+                "hl": "zh-TW",
+                "gl": "TW"
+            ],
+            userAgent: "Mozilla/5.0 (PlayStation; PlayStation 4/12.00) "
+                + "AppleWebKit/605.1.15 (KHTML, like Gecko)"
+        ),
+        ClientProfile(
+            label: "ANDROID",
+            context: [
+                "clientName": "ANDROID",
+                "clientVersion": "20.10.38",
+                "deviceMake": "Google",
+                "deviceModel": "Pixel 9",
+                "osName": "Android",
+                "osVersion": "15",
+                "androidSdkVersion": 35,
+                "utcOffsetMinutes": 0,
+                "hl": "zh-TW",
+                "gl": "TW"
+            ],
+            userAgent: "com.google.android.youtube/20.10.38 (Linux; U; Android 15; Pixel 9) gzip"
+        )
     ]
 
-    private static let androidClient: [String: Any] = [
-        "clientName": "ANDROID",
-        "clientVersion": "20.10.38",
-        "androidSdkVersion": 35,
-        "osName": "Android",
-        "osVersion": "15",
-        "hl": "zh-TW",
-        "gl": "TW"
-    ]
-
-    private static func post(endpoint: String, body: [String: Any]) async throws -> [String: Any] {
+    private static func post(endpoint: String, body: [String: Any], userAgent: String,
+                             visitorData: String? = nil, timeout: TimeInterval = 20) async throws -> [String: Any] {
         guard let url = URL(string: "https://www.youtube.com/youtubei/v1/\(endpoint)?key=\(apiKey)&prettyPrint=false") else {
             throw YouTubeError.badResponse
         }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.setValue("Mozilla/5.0", forHTTPHeaderField: "User-Agent")
-        request.timeoutInterval = 20
+        request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue("2", forHTTPHeaderField: "X-Goog-Api-Format-Version")
+        if let visitorData, !visitorData.isEmpty {
+            request.setValue(visitorData, forHTTPHeaderField: "X-Goog-Visitor-Id")
+        }
+        request.timeoutInterval = timeout
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         let data: Data
         do {
