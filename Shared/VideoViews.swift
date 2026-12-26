@@ -223,13 +223,45 @@ struct StoredListView: View {
     }
 
     var body: some View {
+#if os(iOS)
+        ScrollView {
+            VStack(spacing: 24) {
+                CardSection {
+                    if videos.isEmpty {
+                        EmptyStateView(symbol: emptySymbol, title: L("還沒有內容"), message: emptyMessage)
+                            .cardRow(separator: false, separatorLeading: 12)
+                    } else {
+                        ForEach(Array(videos.enumerated()), id: \.element.id) { index, video in
+                            Button { if selected == nil { selected = video } } label: {
+                                VideoRow(video: video)
+                            }
+                            .buttonStyle(.plain)
+                            .cardRow(separator: index != videos.count - 1 || onClear != nil,
+                                     separatorLeading: 150)
+                        }
+                        if let onClear {
+                            Button(role: .destructive) {
+                                videos = []
+                                onClear()
+                            } label: {
+                                Label(L("清除全部"), systemImage: "trash")
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(.red)
+                            .cardRow(separator: false, separatorLeading: 12)
+                        }
+                    }
+                }
+            }
+            .padding(.vertical, 16)
+        }
+        .background(Color(.systemGroupedBackground))
+#else
         List {
             if videos.isEmpty {
                 EmptyStateView(symbol: emptySymbol, title: L("還沒有內容"), message: emptyMessage)
                     .listRowBackground(rowBackground)
-#if os(iOS)
-                    .listRowSeparator(.hidden)
-#endif
             } else {
                 ForEach(videos) { video in
                     Button { if selected == nil { selected = video } } label: {
@@ -249,10 +281,6 @@ struct StoredListView: View {
                 }
             }
         }
-#if os(iOS)
-        .listStyle(.insetGrouped)
-        .contentMargins(.horizontal, 28, for: .scrollContent)
-#else
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(Theme.background)

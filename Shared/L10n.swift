@@ -161,6 +161,35 @@ struct LanguagePickerView: View {
     @AppStorage("appLanguage") private var appLanguage = AppLanguage.current.rawValue
 
     var body: some View {
+#if os(iOS)
+        ScrollView {
+            VStack(spacing: 24) {
+                CardSection {
+                    ForEach(Array(AppLanguage.allCases.enumerated()), id: \.element.id) { index, language in
+                        Button {
+                            appLanguage = language.rawValue
+                        } label: {
+                            HStack {
+                                Text(language.displayName)
+                                    .foregroundStyle(.primary)
+                                Spacer()
+                                if appLanguage == language.rawValue {
+                                    Image(systemName: "checkmark")
+                                        .foregroundStyle(Theme.accent)
+                                        .fontWeight(.semibold)
+                                }
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .cardRow(separator: index != AppLanguage.allCases.count - 1,
+                                 separatorLeading: 12)
+                    }
+                }
+            }
+            .padding(.vertical, 16)
+        }
+        .background(Color(.systemGroupedBackground))
+#else
         List {
             ForEach(AppLanguage.allCases) { language in
                 Button {
@@ -179,9 +208,6 @@ struct LanguagePickerView: View {
                 }
             }
         }
-#if os(iOS)
-        .listStyle(.insetGrouped)
-        .contentMargins(.horizontal, 28, for: .scrollContent)
 #endif
         .navigationTitle(L("語言"))
     }
