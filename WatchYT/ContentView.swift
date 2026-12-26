@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// iPhone companion: a settings-style home, like other watch YouTube apps.
-/// Browsing/searching happens on the watch; the phone handles paste-link
-/// playback, default quality, favorites/history, and install help.
+/// Browsing/searching happens on the watch; the phone handles default
+/// quality, favorites/history, language, and help.
 struct ContentView: View {
     @EnvironmentObject private var library: LibraryStore
 
@@ -10,11 +10,6 @@ struct ContentView: View {
         NavigationStack {
             List {
                 Section {
-                    NavigationLink {
-                        PasteLinkView()
-                    } label: {
-                        SettingsRow(symbol: "link", color: .red, title: L("貼上影片連結播放"))
-                    }
                     NavigationLink {
                         QualityView()
                     } label: {
@@ -79,6 +74,7 @@ struct ContentView: View {
                         SettingsRow(symbol: "person.crop.circle.fill",
                                     color: .gray, title: L("帳號"), value: L("免登入"))
                         Spacer()
+                    }
                     NavigationLink {
                         LanguagePickerView()
                     } label: {
@@ -107,8 +103,6 @@ struct ContentView: View {
         .preferredColorScheme(.dark)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
-
-}
 }
 
 /// Colored rounded-square icon + title (+ optional trailing value), the
@@ -139,55 +133,6 @@ struct SettingsRow: View {
             }
         }
         .frame(minHeight: 36)
-    }
-}
-
-struct PasteLinkView: View {
-    @State private var linkText = ""
-    @State private var linkError: String?
-    @State private var linkVideo: VideoItem?
-
-    var body: some View {
-        List {
-            Section {
-                TextField(L("YouTube／抖音／Bilibili 連結"), text: $linkText)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .keyboardType(.URL)
-                    .submitLabel(.go)
-                    .onSubmit(playLink)
-                Button {
-                    playLink()
-                } label: {
-                    Label(L("播放這個連結"), systemImage: "play.fill")
-                }
-                .disabled(linkText.trimmingCharacters(in: .whitespaces).isEmpty)
-                if let linkError {
-                    Text(linkError)
-                        .font(.footnote)
-                        .foregroundStyle(Theme.accent)
-                }
-            } footer: {
-                Text(L("YouTube（一般影片、Shorts、直播）、抖音、Bilibili 連結都可以，整段分享文字貼上來也行。"))
-            }
-        }
-        .listStyle(.insetGrouped)
-        .listSectionSpacing(.compact)
-        .environment(\.defaultMinListRowHeight, 44)
-        .navigationTitle(L("貼上連結播放"))
-        .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(item: $linkVideo) { video in
-            PlayerView(video: video)
-        }
-    }
-
-    private func playLink() {
-        guard let item = VideoLinkParser.makeVideoItem(from: linkText) else {
-            linkError = L("看不懂這個連結，請貼上完整的 YouTube、抖音或 Bilibili 影片連結。")
-            return
-        }
-        linkError = nil
-        linkVideo = item
     }
 }
 
@@ -295,7 +240,7 @@ struct AboutView: View {
                 }
                             }
             Section {
-                Text(L("WatchYT 讓你在 Apple Watch 上觀看 YouTube、抖音與 Bilibili 影片：搜尋、分類瀏覽、推薦與熱搜、收藏與觀看紀錄，全螢幕播放，支援 360p／480p／720p 畫質。iPhone 版提供貼上連結播放、預設畫質與語言設定。"))
+                Text(L("WatchYT 讓你在 Apple Watch 上觀看 YouTube、抖音與 Bilibili 影片：搜尋、分類瀏覽、推薦與熱搜、收藏與觀看紀錄，全螢幕播放，支援 360p／480p／720p 畫質。iPhone 版提供預設畫質與語言設定。"))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 Text(L("部分影片受年齡、地區或版權限制，可能無法播放。"))
