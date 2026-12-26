@@ -74,7 +74,7 @@ struct ContentView: View {
                     Text(L("手錶平台"))
                 }
 
-                Section {
+                Section(header: Text(L("說明"))) {
                     HStack {
                         SettingsRow(symbol: "person.crop.circle.fill",
                                     color: .gray, title: L("帳號"), value: L("免登入"))
@@ -96,8 +96,6 @@ struct ContentView: View {
                         SettingsRow(symbol: "info.circle.fill",
                                     color: .indigo, title: L("關於 WatchYT"))
                     }
-                } header: {
-                    Text(L("說明"))
                 }
             }
             .listStyle(.insetGrouped)
