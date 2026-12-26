@@ -13,11 +13,44 @@ final class PlayerModel: ObservableObject {
     @Published var isLive = false
     /// 0...1 while downloading separate tracks for local composition.
     @Published var downloadProgress: Double?
+    /// Seconds since the current load started; server HLS first segment can
+    /// take ~13-18s, so the waiting screen shows elapsed time + stage text
+    /// instead of looking stuck.
+    @Published var loadingElapsedSeconds = 0
+
+    var loadingStageText: String {
+        switch loadingElapsedSeconds {
+        case ..<5:
+            return "載入影片中…"
+        case ..<30:
+            return "伺服器準備串流中，第一次載入較久"
+        default:
+            return "還在載入，網路慢時會更久，可返回換一部"
+        }
+    }
 
     private var info: PlaybackInfo?
     private var currentVideo: VideoItem?
     private var tempFiles: [URL] = []
     private var loadTask: Task<Void, Never>?
+    private var loadingClockTask: Task<Void, Never>?
+
+    private func startLoadingClock() {
+        loadingClockTask?.cancel()
+        loadingElapsedSeconds = 0
+        loadingClockTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                guard let self, !Task.isCancelled else { return }
+                self.loadingElapsedSeconds += 1
+            }
+        }
+    }
+
+    private func stopLoadingClock() {
+        loadingClockTask?.cancel()
+        loadingClockTask = nil
+    }
 
     func load(video: VideoItem, quality: Int) {
         currentVideo = video
@@ -36,6 +69,7 @@ final class PlayerModel: ObservableObject {
 
     func stop() {
         loadTask?.cancel()
+        stopLoadingClock()
         player?.pause()
         player = nil
         downloadProgress = nil
@@ -51,6 +85,7 @@ final class PlayerModel: ObservableObject {
 
     private func performLoad(video: VideoItem, quality: Int) async {
         isLoading = true
+        startLoadingClock()
         errorMessage = nil
         diagnosticMessage = nil
         do {
@@ -64,6 +99,7 @@ final class PlayerModel: ObservableObject {
         } catch {
             if Task.isCancelled { return }
             isLoading = false
+            stopLoadingClock()
             errorMessage = error.localizedDescription
             diagnosticMessage = (error as? YouTubeError)?.diagnostics
         }
@@ -71,6 +107,7 @@ final class PlayerModel: ObservableObject {
 
     private func buildPlayer(from info: PlaybackInfo, quality: Int) async {
         isLoading = true
+        if loadingClockTask == nil { startLoadingClock() }
         errorMessage = nil
         diagnosticMessage = nil
         downloadProgress = nil
@@ -140,6 +177,7 @@ final class PlayerModel: ObservableObject {
                 newPlayer.play()
                 if await waitUntilReady(item: item) {
                     isLoading = false
+                    stopLoadingClock()
                     return
                 }
                 let code = item.error.map { let e = $0 as NSError; return " \(e.domain) \(e.code)" } ?? ""
@@ -157,6 +195,7 @@ final class PlayerModel: ObservableObject {
         }
         if Task.isCancelled { return }
         isLoading = false
+        stopLoadingClock()
         if currentVideo?.platform == .douyin, currentVideo?.streamURL != nil {
             errorMessage = "影片串流載入失敗，抖音連結可能已過期。回推薦列表重新選一部，或按「再試一次」。"
         } else {
@@ -386,9 +425,13 @@ struct PlayerView: View {
                         .foregroundStyle(.white)
                         .multilineTextAlignment(.center)
                         .lineLimit(3)
-                    Text(model.downloadProgress.map { "載入中 \(Int($0 * 100))%" } ?? "載入影片中…")
+                    Text(model.downloadProgress.map { "載入中 \(Int($0 * 100))%" } ?? model.loadingStageText)
                         .font(.caption2)
                         .foregroundStyle(Theme.secondaryText)
+                        .multilineTextAlignment(.center)
+                    Text("已等待 \(model.loadingElapsedSeconds) 秒")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.secondaryText.opacity(0.8))
                 }
                 .padding(.horizontal, 12)
             } else {
@@ -479,9 +522,14 @@ struct PlayerView: View {
                         VStack(spacing: 10) {
                             ProgressView()
                                 .tint(.white)
-                            Text(model.downloadProgress.map { "載入中 \(Int($0 * 100))%" } ?? "載入影片中…")
+                            Text(model.downloadProgress.map { "載入中 \(Int($0 * 100))%" } ?? model.loadingStageText)
                                 .font(.footnote)
                                 .foregroundStyle(.white)
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 16)
+                            Text("已等待 \(model.loadingElapsedSeconds) 秒")
+                                .font(.caption)
+                                .foregroundStyle(Theme.secondaryText)
                         }
                     } else {
                         Image(systemName: "play.slash.fill")
