@@ -157,14 +157,11 @@ final class PlayerModel: ObservableObject {
 
     private static func compositionItem(videoURL: URL, audioURL: URL,
                                         durationSeconds: Double?) async throws -> AVPlayerItem {
-#if os(iOS)
+        // String literal: the AVURLAssetHTTPHeaderFieldsKey symbol is not
+        // exported to Swift in this SDK, but the option key string is stable.
         let headers = ["User-Agent":
             "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)"]
-        let options: [String: Any]? = [AVURLAssetHTTPHeaderFieldsKey: headers]
-#else
-        // AVURLAssetHTTPHeaderFieldsKey is unavailable on watchOS.
-        let options: [String: Any]? = nil
-#endif
+        let options: [String: Any]? = ["AVURLAssetHTTPHeaderFieldsKey": headers]
         let videoAsset = AVURLAsset(url: videoURL, options: options)
         let audioAsset = AVURLAsset(url: audioURL, options: options)
         async let videoTracks = videoAsset.loadTracks(withMediaType: .video)
