@@ -200,17 +200,25 @@ struct StoredListView: View {
     let emptyMessage: String
     var onClear: (() -> Void)?
 
+    private var rowBackground: Color {
+#if os(iOS)
+        return Color(.secondarySystemGroupedBackground)
+#else
+        return Theme.background
+#endif
+    }
+
     var body: some View {
         List {
             if videos.isEmpty {
                 EmptyStateView(symbol: emptySymbol, title: "還沒有內容", message: emptyMessage)
-                    .listRowBackground(Theme.background)
+                    .listRowBackground(rowBackground)
             } else {
                 ForEach(videos) { video in
                     NavigationLink(value: video) {
                         VideoRow(video: video)
                     }
-                    .listRowBackground(Theme.background)
+                    .listRowBackground(rowBackground)
                 }
                 if let onClear {
                     Button(role: .destructive) {
@@ -218,13 +226,17 @@ struct StoredListView: View {
                     } label: {
                         Label("清除全部", systemImage: "trash")
                     }
-                    .listRowBackground(Theme.background)
+                    .listRowBackground(rowBackground)
                 }
             }
         }
+#if os(iOS)
+        .listStyle(.insetGrouped)
+#else
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(Theme.background)
+#endif
         .navigationTitle(title)
         .navigationDestination(for: VideoItem.self) { video in
             PlayerView(video: video)

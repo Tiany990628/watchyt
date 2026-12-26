@@ -23,7 +23,7 @@ struct ContentView: View {
                                     value: "\(library.quality)p")
                     }
                 } header: {
-                    sectionHeader("播放")
+                    Text("播放")
                 }
 
                 Section {
@@ -50,7 +50,7 @@ struct ContentView: View {
                                     color: .orange, title: "觀看紀錄")
                     }
                 } header: {
-                    sectionHeader("我的")
+                    Text("我的")
                 }
 
                 Section {
@@ -71,7 +71,7 @@ struct ContentView: View {
                         Spacer()
                     }
                 } header: {
-                    sectionHeader("手錶平台")
+                    Text("手錶平台")
                 }
 
                 Section {
@@ -92,24 +92,16 @@ struct ContentView: View {
                                     color: .indigo, title: "關於 WatchYT")
                     }
                 } header: {
-                    sectionHeader("說明")
+                    Text("說明")
                 }
             }
             .listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
-            .background(Color.black)
             .navigationTitle("WatchYT")
             .navigationBarTitleDisplayMode(.large)
         }
         .preferredColorScheme(.dark)
     }
 
-    private func sectionHeader(_ title: String) -> some View {
-        Text(title)
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(Theme.secondaryText)
-            .textCase(nil)
-    }
 }
 
 /// Colored rounded-square icon + title (+ optional trailing value), the
@@ -125,17 +117,16 @@ struct SettingsRow: View {
             Image(systemName: symbol)
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.white)
-                .frame(width: 30, height: 30)
+                .frame(width: 29, height: 29)
                 .background(color, in: RoundedRectangle(cornerRadius: 7))
             Text(title)
-                .foregroundStyle(.white)
+                .foregroundStyle(.primary)
             if let value {
                 Spacer()
                 Text(value)
-                    .foregroundStyle(Theme.secondaryText)
+                    .foregroundStyle(.secondary)
             }
         }
-        .padding(.vertical, 2)
     }
 }
 
@@ -169,8 +160,6 @@ struct PasteLinkView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
-        .background(Color.black)
         .navigationTitle("貼上連結播放")
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $linkVideo) { video in
@@ -215,8 +204,6 @@ struct QualityView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
-        .background(Color.black)
         .navigationTitle("預設畫質")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -246,8 +233,6 @@ struct HelpView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
-        .background(Color.black)
         .navigationTitle("手錶安裝說明")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -284,7 +269,7 @@ struct AboutView: View {
                     Image(systemName: "play.rectangle.fill")
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(.white)
-                        .frame(width: 30, height: 30)
+                        .frame(width: 29, height: 29)
                         .background(Color.red, in: RoundedRectangle(cornerRadius: 7))
                     VStack(alignment: .leading, spacing: 2) {
                         Text("WatchYT")
@@ -295,8 +280,7 @@ struct AboutView: View {
                             .foregroundStyle(Theme.secondaryText)
                     }
                 }
-                .padding(.vertical, 4)
-            }
+                            }
             Section {
                 Text("自己做的免費 YouTube 播放器，免登入、無訂閱、無廣告。不是 YouTube 官方 App；年齡限制、地區限制或需要登入的影片沒辦法播放。")
                     .font(.footnote)
@@ -304,8 +288,6 @@ struct AboutView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
-        .background(Color.black)
         .navigationTitle("關於 WatchYT")
         .navigationBarTitleDisplayMode(.inline)
     }
