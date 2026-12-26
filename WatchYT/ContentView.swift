@@ -23,7 +23,7 @@ struct ContentView: View {
                             .frame(width: 56, height: 56)
                             .background(LinearGradient(colors: [.red, Color(red: 0.75, green: 0.05, blue: 0.12)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 14))
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("WatchYT")
+                            Text("WristPlay")
                                 .font(.title2.bold())
                             Text("YouTube・\(L("抖音"))・Bilibili")
                                 .font(.subheadline)
@@ -117,7 +117,7 @@ struct ContentView: View {
                         AboutView()
                     } label: {
                         SettingsRow(symbol: "info.circle.fill",
-                                    color: .indigo, title: L("關於 WatchYT"))
+                                    color: .indigo, title: L("關於 WristPlay"))
                     }
                 }
             }
@@ -125,7 +125,7 @@ struct ContentView: View {
             .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
             .listSectionSpacing(.compact)
             .environment(\.defaultMinListRowHeight, 44)
-            .navigationTitle("WatchYT")
+            .navigationTitle("WristPlay")
             .navigationBarTitleDisplayMode(.large)
         }
         .preferredColorScheme(.dark)
@@ -204,7 +204,7 @@ struct HelpView: View {
             Section(L("在 Apple Watch 上看")) {
                 helpRow(symbol: "applewatch",
                         title: L("安裝手錶版"),
-                        message: L("打開 iPhone 的「Watch」App，進入「我的手錶」，往下找到 WatchYT，按「安裝」即可將手錶版裝到 Apple Watch。"))
+                        message: L("打開 iPhone 的「Watch」App，進入「我的手錶」，往下找到 WristPlay，按「安裝」即可將手錶版裝到 Apple Watch。"))
                 helpRow(symbol: "wifi",
                         title: L("手錶需要網路"),
                         message: L("播放時手錶要連得到網路：帶著 iPhone 在身邊，或手錶自己連 Wi-Fi／行動網路都可以。"))
@@ -258,7 +258,7 @@ struct AboutView: View {
                         .frame(width: 29, height: 29)
                         .background(Color.red, in: RoundedRectangle(cornerRadius: 7))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("WatchYT")
+                        Text("WristPlay")
                             .font(.headline)
                             .foregroundStyle(.primary)
                         Text(versionText)
@@ -268,7 +268,7 @@ struct AboutView: View {
                 }
                             }
             Section {
-                Text(L("WatchYT 讓你在 Apple Watch 上觀看 YouTube、抖音與 Bilibili 影片：搜尋、分類瀏覽、推薦與熱搜、收藏與觀看紀錄，全螢幕播放，支援 360p／480p／720p 畫質。iPhone 版提供預設畫質與語言設定。"))
+                Text(L("WristPlay 讓你在 Apple Watch 上觀看 YouTube、抖音與 Bilibili 影片：搜尋、分類瀏覽、推薦與熱搜、收藏與觀看紀錄，全螢幕播放，支援 360p／480p／720p 畫質。iPhone 版提供預設畫質與語言設定。"))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 Text(L("部分影片受年齡、地區或版權限制，可能無法播放。"))
@@ -279,7 +279,7 @@ struct AboutView: View {
         .listStyle(.insetGrouped)
         .listSectionSpacing(.compact)
         .environment(\.defaultMinListRowHeight, 44)
-        .navigationTitle(L("關於 WatchYT"))
+        .navigationTitle(L("關於 WristPlay"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }

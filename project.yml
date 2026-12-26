@@ -17,7 +17,7 @@ targets:
     info:
       path: WatchYT/Info.plist
       properties:
-        CFBundleDisplayName: WatchYT
+        CFBundleDisplayName: WristPlay
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen:
@@ -37,8 +37,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.cgy.watchyt
         PRODUCT_NAME: WatchYT
-        MARKETING_VERSION: "1.4.1"
-        CURRENT_PROJECT_VERSION: "10"
+        MARKETING_VERSION: "1.4.2"
+        CURRENT_PROJECT_VERSION: "11"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: NO
@@ -54,7 +54,7 @@ targets:
     info:
       path: WatchYTWatch/Info.plist
       properties:
-        CFBundleDisplayName: WatchYT
+        CFBundleDisplayName: WristPlay
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         WKApplication: true
@@ -63,8 +63,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.cgy.watchyt.watchkitapp
         PRODUCT_NAME: WatchYTWatch
-        MARKETING_VERSION: "1.4.1"
-        CURRENT_PROJECT_VERSION: "10"
+        MARKETING_VERSION: "1.4.2"
+        CURRENT_PROJECT_VERSION: "11"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "4"
         GENERATE_INFOPLIST_FILE: NO
