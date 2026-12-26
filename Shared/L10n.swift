@@ -183,15 +183,7 @@ struct LanguagePickerView: View {
                 }
             }
         }
-#if os(iOS)
-        .listStyle(.insetGrouped)
-        .listSectionSpacing(.compact)
-        .environment(\.defaultMinListRowHeight, 44)
-#endif
         .navigationTitle(L("語言"))
-#if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-#endif
     }
 }
 
