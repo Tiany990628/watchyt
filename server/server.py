@@ -130,7 +130,11 @@ def resolve_visionos(video_id, quality):
             audio = re.search(r'AUDIO="([^"]+)"', line)
             url = lines[i + 1].strip() if i + 1 < len(lines) else ""
             if url.startswith("http"):
+                bw = re.search(r"BANDWIDTH=(\d+)", line)
+                resfull = re.search(r"RESOLUTION=(\d+x\d+)", line)
                 variants.append({
+                    "bandwidth": int(bw.group(1)) if bw else 1500000,
+                    "resolution": resfull.group(1) if resfull else f"854x{quality}",
                     "height": int(res.group(1)) if res else 0,
                     "codecs": codecs.group(1) if codecs else "",
                     "audio": audio.group(1) if audio else None,
@@ -144,7 +148,7 @@ def resolve_visionos(video_id, quality):
     audio_url = audio_groups.get(chosen["audio"])
     if not audio_url:
         raise RuntimeError("visionos: no audio rendition")
-    return chosen["url"], audio_url, SAFARI_UA
+    return chosen["url"], audio_url, SAFARI_UA, chosen
 
 
 def get_po_token(video_id):
@@ -184,7 +188,7 @@ def resolve_ios_fallback(video_id, quality):
         vurl += sep + "pot=" + urllib.parse.quote(pot)
         sep = "&" if "?" in aurl else "?"
         aurl += sep + "pot=" + urllib.parse.quote(pot)
-    return vurl, aurl, IOS_UA
+    return vurl, aurl, IOS_UA, {"height":quality,"codecs":"avc1.640028,mp4a.40.2","bandwidth":1500000}
 
 
 def resolve(video_id, quality):
@@ -212,81 +216,97 @@ def resolve(video_id, quality):
     raise last_err
 
 
-def _start_session_once(key, video_id, quality):
-    vurl, aurl, ua = resolve(video_id, quality)
-    if not ffmpeg_sem.acquire(blocking=False):
-        raise RuntimeError("busy: too many concurrent streams")
-    sdir = os.path.join(CACHE, key)
-    shutil.rmtree(sdir, ignore_errors=True)
-    os.makedirs(sdir)
-    px = ["-http_proxy", PROXY] if PROXY else []
-    rec = ["-reconnect", "1", "-reconnect_streamed", "1",
-           "-reconnect_on_network_error", "1", "-reconnect_delay_max", "5"]
-    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "warning",
-           "-readrate", "10", "-user_agent", ua] + px + rec + ["-i", vurl,
-           "-readrate", "10", "-user_agent", ua] + px + rec + ["-i", aurl,
-           "-map", "0:v:0", "-map", "1:a:0", "-c", "copy",
-           "-f", "hls", "-hls_time", "4", "-hls_playlist_type", "event",
-           "-hls_segment_filename", os.path.join(sdir, "seg%05d.ts"),
-           os.path.join(sdir, "index.m3u8")]
-    log = open(os.path.join(sdir, "ffmpeg.log"), "wb")
-    proc = subprocess.Popen(cmd, stdout=log, stderr=log,
-                            preexec_fn=lambda: os.nice(10))
-    with lock:
-        sessions[key] = {"dir": sdir, "proc": proc, "last": time.time()}
 
-    def waiter():
-        proc.wait()
-        ffmpeg_sem.release()
-    threading.Thread(target=waiter, daemon=True).start()
-    playlist = os.path.join(sdir, "index.m3u8")
-    for _ in range(120):
-        if os.path.exists(playlist) and ".ts" in open(playlist).read():
-            return sdir
-        if proc.poll() is not None:
-            tail = open(os.path.join(sdir, "ffmpeg.log")).read()[-300:]
-            tail = re.sub(r"https?://\S+", "<url>", tail)
-            raise RuntimeError(f"ffmpeg exited {proc.returncode}: {tail}")
-        time.sleep(0.25)
-    raise RuntimeError("ffmpeg startup timeout")
+# --- HLS proxy sessions (no ffmpeg): rewrite playlists, proxy segments ---
+import hashlib
+seg_cache = {}
+seg_cache_lock = threading.Lock()
 
+def _fetch_playlist(sess, kind):
+    with sess.setdefault(kind+"_lock", threading.Lock()):
+        return _fetch_playlist_locked(sess, kind)
 
-def start_session(key, video_id, quality):
-    for attempt in range(1, 3):
-        try:
-            return _start_session_once(key, video_id, quality)
-        except Exception as err:
-            print(f"start_session {key} attempt {attempt} failed: "
-                  f"{str(err)[:160]}", flush=True)
-            if attempt == 2 or not str(err).startswith("ffmpeg"):
-                raise
-            invalidate_visitor()
-            time.sleep(2)  # let waiter release ffmpeg semaphore / proxy recover
+def _fetch_playlist_locked(sess, kind):
+    now = time.time()
+    if sess.get(kind+"_pl") and now - sess.get(kind+"_ts",0) < 10:
+        return sess[kind+"_pl"]
+    url = sess["vurl"] if kind=="video" else sess["aurl"]
+    text = fetch(url, headers={"User-Agent": sess["ua"]}).decode()
+    out = []
+    for line in text.splitlines():
+        line=line.strip()
+        if line.startswith("http"):
+            h = hashlib.sha1(line.encode()).hexdigest()[:16]
+            with lock:
+                sess["segs"][h] = line
+            out.append(f"s/{h}.ts?q={sess['quality']}&k={TOKEN}")
+        elif 'URI="http' in line:
+            m=re.search(r'URI="(http[^"]+)"', line)
+            if m:
+                h=hashlib.sha1(m.group(1).encode()).hexdigest()[:16]
+                with lock: sess["segs"][h]=m.group(1)
+                line=line.replace(m.group(1), f"s/{h}.ts?q={sess['quality']}&k={TOKEN}")
+            out.append(line)
+        else:
+            out.append(line)
+    pl = "\n".join(out) + "\n"
+    sess[kind+"_pl"]=pl; sess[kind+"_ts"]=now
+    return pl
 
+def _prefetch(sess):
+    try:
+        pls={}
+        def load(kind): pls[kind]=_fetch_playlist(sess,kind)
+        ts=[threading.Thread(target=load,args=(k,)) for k in ("video","audio")]
+        [t.start() for t in ts]; [t.join() for t in ts]
+        # prefetch first 2 segments of each in parallel
+        urls=[]
+        for kind in ("video","audio"):
+            hs=re.findall(r"s/([0-9a-f]{16})\.ts", pls[kind])[:2]
+            urls += [sess["segs"][h] for h in hs if h in sess["segs"]]
+        def grab(u):
+            try:
+                data=fetch(u, headers={"User-Agent":sess["ua"]}, timeout=30)
+                h=hashlib.sha1(u.encode()).hexdigest()[:16]
+                with seg_cache_lock: seg_cache[h]=data
+            except Exception: pass
+        ts=[threading.Thread(target=grab,args=(u,)) for u in urls]
+        [t.start() for t in ts]
+    except Exception as e:
+        print("prefetch failed", str(e)[:120], flush=True)
 
 def get_session(video_id, quality):
-    key = f"{video_id}_{quality}"
+    key=f"{video_id}_{quality}"
     with lock:
-        s = sessions.get(key)
-        if s and time.time() - s["last"] < SESSION_TTL and \
-           os.path.exists(os.path.join(s["dir"], "index.m3u8")):
-            s["last"] = time.time()
-            return s["dir"]
-    return start_session(key, video_id, quality)
+        sess=sessions.get(key)
+        if sess and time.time()-sess["last"]<SESSION_TTL:
+            sess["last"]=time.time(); return sess
+    vurl,aurl,ua,info=resolve(video_id,quality)
+    sess={"vurl":vurl,"aurl":aurl,"ua":ua,"info":info,"quality":quality,
+          "segs":{},"last":time.time()}
+    with lock: sessions[key]=sess
+    threading.Thread(target=_prefetch,args=(sess,),daemon=True).start()
+    return sess
 
+def master_playlist(sess):
+    info=sess["info"]; q=sess["quality"]
+    codecs=info.get("codecs") or "avc1.640028,mp4a.40.2"
+    if "mp4a" not in codecs: codecs+=",mp4a.40.2"
+    return ("#EXTM3U\n#EXT-X-VERSION:6\n"
+      f'#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="aud",NAME="Audio",DEFAULT=YES,AUTOSELECT=YES,URI="audio.m3u8?q={q}&k={TOKEN}"\n'
+      f'#EXT-X-STREAM-INF:BANDWIDTH={info.get("bandwidth",1500000)},RESOLUTION={info.get("resolution","854x480")},CODECS="{codecs}",AUDIO="aud"\n'
+      f"video.m3u8?q={q}&k={TOKEN}\n")
 
 def cleanup():
     while True:
         time.sleep(300)
-        now = time.time()
+        now=time.time()
         with lock:
-            for key, s in list(sessions.items()):
-                if now - s["last"] > SESSION_TTL:
-                    if s["proc"].poll() is None:
-                        s["proc"].kill()
-                    shutil.rmtree(s["dir"], ignore_errors=True)
+            for key,sess in list(sessions.items()):
+                if now-sess["last"]>SESSION_TTL:
                     del sessions[key]
-
+        with seg_cache_lock:
+            if len(seg_cache)>200: seg_cache.clear()
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -316,32 +336,38 @@ class Handler(BaseHTTPRequestHandler):
                                         "potSidecar": pot_ok})
         if qs.get("k", [""])[0] != TOKEN:
             return self.send_json(403, {"ok": False, "error": "bad token"})
-        m = re.fullmatch(r"/yt/([\w-]{11})/(index\.m3u8|seg\d{5}\.ts)", u.path)
+        m = re.fullmatch(r"/yt/([\w-]{11})/(index\.m3u8|video\.m3u8|audio\.m3u8|s/[0-9a-f]{16}\.ts)", u.path)
         if not m:
             return self.send_json(404, {"ok": False, "error": "not found"})
         video_id, fname = m.groups()
         quality = qs.get("q", ["480"])[0]
         quality = int(quality) if quality in ("360", "480", "720") else 480
         try:
-            sdir = get_session(video_id, quality)
+            sess = get_session(video_id, quality)
         except Exception as e:
             code = 503 if "busy" in str(e) else 502
             return self.send_json(code, {"ok": False, "error": str(e)[:300]})
-        path = os.path.join(sdir, fname)
-        for _ in range(40):
-            if os.path.exists(path) and os.path.getsize(path) > 0:
-                break
-            time.sleep(0.25)
-        if not os.path.exists(path):
-            return self.send_json(404, {"ok": False, "error": "segment not ready"})
-        data = open(path, "rb").read()
-        if fname.endswith(".m3u8"):
-            text = data.decode()
-            text = re.sub(r"(seg\d{5}\.ts)", rf"\1?q={quality}&k={TOKEN}", text)
-            data = text.encode()
-            ctype = "application/vnd.apple.mpegurl"
-        else:
-            ctype = "video/mp2t"
+        try:
+            if fname == "index.m3u8":
+                data = master_playlist(sess).encode(); ctype="application/vnd.apple.mpegurl"
+            elif fname in ("video.m3u8","audio.m3u8"):
+                data = _fetch_playlist(sess, fname.split(".")[0]).encode(); ctype="application/vnd.apple.mpegurl"
+            else:
+                h = fname[2:-3]
+                with seg_cache_lock: data = seg_cache.get(h)
+                if data is None:
+                    url = sess["segs"].get(h)
+                    if not url:
+                        _fetch_playlist(sess,"video"); _fetch_playlist(sess,"audio")
+                        url = sess["segs"].get(h)
+                    if not url:
+                        return self.send_json(404, {"ok": False, "error": "segment unknown"})
+                    data = fetch(url, headers={"User-Agent": sess["ua"]}, timeout=30)
+                    with seg_cache_lock:
+                        if len(seg_cache)<200: seg_cache[h]=data
+                ctype="video/mp2t"
+        except Exception as e:
+            return self.send_json(502, {"ok": False, "error": str(e)[:300]})
         self.send_response(200)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
