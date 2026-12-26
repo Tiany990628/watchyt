@@ -11,6 +11,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Generate secrets file
+        env:
+          WATCHYT_SERVER_TOKEN: ${{ secrets.WATCHYT_SERVER_TOKEN }}
+        run: |
+          mkdir -p Shared
+          cat > Shared/GeneratedSecrets.swift <<SWIFT
+          enum GeneratedSecrets {
+              static let serverToken = "$WATCHYT_SERVER_TOKEN"
+          }
+          SWIFT
+
       - name: Install XcodeGen
         run: brew install xcodegen
 

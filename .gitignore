@@ -3,3 +3,5 @@ Payload/
 *.ipa
 dist/
 .DS_Store
+Shared/GeneratedSecrets.swift
+server-token.txt

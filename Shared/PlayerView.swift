@@ -107,6 +107,14 @@ final class PlayerModel: ObservableObject {
                 return AVPlayerItem(asset: asset)
             }))
         }
+        // Server HLS remux: primary route when direct HLS/muxed are absent.
+        if !info.isLive, currentVideo?.platform == .youtube,
+           let videoID = currentVideo?.id,
+           let serverURL = ServerStream.url(videoID: videoID, quality: quality) {
+            attempts.append(("伺服器串流", {
+                AVPlayerItem(url: serverURL)
+            }))
+        }
         if !info.isLive, let videoURL = pickVideoURL(info, quality: quality), let audioURL = info.audioURL {
             let duration = info.durationSeconds
             attempts.append(("分離串流", { [weak self] in
@@ -134,7 +142,7 @@ final class PlayerModel: ObservableObject {
                     isLoading = false
                     return
                 }
-                let code = item.error.map { " \($0.domain) \($0.code)" } ?? ""
+                let code = item.error.map { let e = $0 as NSError; return " \(e.domain) \(e.code)" } ?? ""
                 failures.append("\(attempt.label)（播放）載入失敗\(code)")
                 newPlayer.pause()
                 player = nil
