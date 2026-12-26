@@ -16,27 +16,6 @@ struct ContentView: View {
         NavigationStack {
             List {
                 Section {
-                    HStack(spacing: 14) {
-                        Image(systemName: "play.fill")
-                            .font(.system(size: 26, weight: .bold))
-                            .foregroundStyle(.white)
-                            .frame(width: 56, height: 56)
-                            .background(LinearGradient(colors: [.red, Color(red: 0.75, green: 0.05, blue: 0.12)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 14))
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("WristPlay")
-                                .font(.title2.bold())
-                            Text("YouTube・\(L("抖音"))・Bilibili")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                            Text(versionText)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                    }
-                    .padding(.vertical, 6)
-                }
-                Section {
                     NavigationLink {
                         QualityView()
                     } label: {
@@ -122,7 +101,8 @@ struct ContentView: View {
                 }
             }
             .listStyle(.insetGrouped)
-            .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
+            .contentMargins(.horizontal, 8, for: .scrollContent)
+            .listRowInsets(EdgeInsets(top: 4, leading: 10, bottom: 4, trailing: 10))
             .listSectionSpacing(.compact)
             .environment(\.defaultMinListRowHeight, 44)
             .navigationTitle("WristPlay")
