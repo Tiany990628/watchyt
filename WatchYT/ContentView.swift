@@ -6,9 +6,36 @@ import SwiftUI
 struct ContentView: View {
     @EnvironmentObject private var library: LibraryStore
 
+    private var versionText: String {
+        let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        let b = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
+        return "\(L("版本")) \(v) (\(b))"
+    }
+
     var body: some View {
         NavigationStack {
             List {
+                Section {
+                    HStack(spacing: 14) {
+                        Image(systemName: "play.fill")
+                            .font(.system(size: 26, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 56, height: 56)
+                            .background(LinearGradient(colors: [.red, Color(red: 0.75, green: 0.05, blue: 0.12)], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 14))
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("WatchYT")
+                                .font(.title2.bold())
+                            Text("YouTube・\(L("抖音"))・Bilibili")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                            Text(versionText)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                    }
+                    .padding(.vertical, 6)
+                }
                 Section {
                     NavigationLink {
                         QualityView()
@@ -95,6 +122,7 @@ struct ContentView: View {
                 }
             }
             .listStyle(.insetGrouped)
+            .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
             .listSectionSpacing(.compact)
             .environment(\.defaultMinListRowHeight, 44)
             .navigationTitle("WatchYT")
@@ -114,7 +142,7 @@ struct SettingsRow: View {
     var value: String?
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             Image(systemName: symbol)
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.white)

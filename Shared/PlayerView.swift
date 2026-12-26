@@ -394,8 +394,13 @@ struct PlayerView: View {
 #endif
         }
         .onAppear {
-            library.recordHistory(video)
             model.load(video: video, quality: library.quality)
+        }
+        .task(id: video.id) {
+            // Record after the push settles; mutating history during the
+            // navigation transition pops back to the history list.
+            try? await Task.sleep(nanoseconds: 800_000_000)
+            if !Task.isCancelled { library.recordHistory(video) }
         }
         .onDisappear {
             model.stop()
@@ -519,6 +524,13 @@ struct PlayerView: View {
             // Video pinned edge-to-edge under the nav bar, 16:9.
             ZStack {
                 Color.black
+                if model.player == nil, let thumb = video.thumbnailURL {
+                    AsyncImage(url: thumb) { image in
+                        image.resizable().scaledToFill()
+                    } placeholder: { Color.black }
+                    .opacity(0.55)
+                    .clipped()
+                }
                 if let player = model.player {
                     VideoPlayer(player: player)
                 } else if model.isLoading {
@@ -559,8 +571,9 @@ struct PlayerView: View {
                     .padding(.vertical, 12)
                 }
             }
-            .aspectRatio(16 / 9, contentMode: .fit)
             .frame(maxWidth: .infinity)
+            .aspectRatio(16 / 9, contentMode: .fit)
+            .clipped()
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {

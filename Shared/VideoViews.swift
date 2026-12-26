@@ -199,6 +199,7 @@ struct StoredListView: View {
     let emptySymbol: String
     let emptyMessage: String
     var onClear: (() -> Void)?
+    @State private var selected: VideoItem?
 
     private var rowBackground: Color {
 #if os(iOS)
@@ -218,9 +219,10 @@ struct StoredListView: View {
 #endif
             } else {
                 ForEach(videos) { video in
-                    NavigationLink(value: video) {
+                    Button { selected = video } label: {
                         VideoRow(video: video)
                     }
+                    .buttonStyle(.plain)
                     .listRowBackground(rowBackground)
                 }
                 if let onClear {
@@ -243,7 +245,7 @@ struct StoredListView: View {
         .background(Theme.background)
 #endif
         .navigationTitle(title)
-        .navigationDestination(for: VideoItem.self) { video in
+        .navigationDestination(item: $selected) { video in
             PlayerView(video: video)
         }
     }
