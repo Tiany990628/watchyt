@@ -229,7 +229,6 @@ struct StoredListView: View {
                     .listRowBackground(rowBackground)
 #if os(iOS)
                     .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
 #endif
             } else {
                 ForEach(videos) { video in
@@ -238,9 +237,6 @@ struct StoredListView: View {
                     }
                     .buttonStyle(.plain)
                     .listRowBackground(rowBackground)
-#if os(iOS)
-                    .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
-#endif
                 }
                 if let onClear {
                     Button(role: .destructive) {
@@ -250,16 +246,11 @@ struct StoredListView: View {
                         Label(L("清除全部"), systemImage: "trash")
                     }
                     .listRowBackground(rowBackground)
-#if os(iOS)
-                    .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
-#endif
                 }
             }
         }
 #if os(iOS)
         .listStyle(.insetGrouped)
-        .listSectionSpacing(.compact)
-        .environment(\.defaultMinListRowHeight, 44)
 #else
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
