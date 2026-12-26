@@ -18,6 +18,8 @@ targets:
       path: WatchYT/Info.plist
       properties:
         CFBundleDisplayName: WatchYT
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         UISupportedInterfaceOrientations:
@@ -51,6 +53,8 @@ targets:
       path: WatchYTWatch/Info.plist
       properties:
         CFBundleDisplayName: WatchYT
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         WKApplication: true
         WKCompanionAppBundleIdentifier: com.cgy.watchyt
     settings:
