@@ -4,9 +4,10 @@ import Foundation
 ///
 /// Bilibili's public web APIs work unsigned: popular, search, and a
 /// progressive MP4 playurl (fnval=1, html5 platform) per quality.
-/// Douyin's video feed/search needs request signing, which this version
-/// does not do: only the unsigned hot-search list plus paste-a-link
-/// playback through the user's own YOINK parse API.
+/// Douyin's recommendation feed needs request signing, done server-side by
+/// the user's own YOINK backend (/api/douyin/feed). Search is behind a
+/// login wall and is not faked. Hot-search list is unsigned; paste-a-link
+/// playback goes through the YOINK parse API.
 enum PlatformServices {
     static let mobileUA =
         "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) "
@@ -15,13 +16,14 @@ enum PlatformServices {
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
         + "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
-    static func getJSON(_ urlString: String, headers: [String: String]) async throws -> [String: Any] {
+    static func getJSON(_ urlString: String, headers: [String: String],
+                        timeout: TimeInterval = 15) async throws -> [String: Any] {
         guard let url = URL(string: urlString) else { throw YouTubeError.badResponse }
         var request = URLRequest(url: url)
         for (field, value) in headers {
             request.setValue(value, forHTTPHeaderField: field)
         }
-        request.timeoutInterval = 15
+        request.timeoutInterval = timeout
         let data: Data
         do {
             let (received, _) = try await URLSession.shared.data(for: request)
@@ -211,8 +213,44 @@ enum DouyinService {
         "User-Agent": PlatformServices.mobileUA
     ]
 
-    /// Unsigned hot-search list. Video feed/search needs request signing and
-    /// is intentionally not faked here.
+    /// Recommendation feed from the user's own YOINK backend, which does
+    /// the Douyin request signing server-side. Returns no-watermark
+    /// progressive MP4 play URLs. Latency is a few seconds.
+    static func feed(count: Int = 10) async throws -> [VideoItem] {
+        let json = try await PlatformServices.getJSON(
+            "https://yoinktw.pages.dev/api/douyin/feed?count=\(count)",
+            headers: ["User-Agent": PlatformServices.mobileUA],
+            timeout: 30)
+        guard (json["ok"] as? Bool) == true,
+              let videos = json["videos"] as? [[String: Any]] else {
+            throw YouTubeError.notPlayable("抖音推薦載入失敗，稍後再試一次。")
+        }
+        let items: [VideoItem] = videos.compactMap { item in
+            guard let id = item["id"] as? String,
+                  let playURL = item["play_url"] as? String,
+                  URL(string: playURL) != nil else { return nil }
+            let rawTitle = (item["title"] as? String) ?? ""
+            let title = rawTitle
+                .components(separatedBy: .newlines).first?
+                .trimmingCharacters(in: .whitespaces) ?? ""
+            return VideoItem(
+                id: id,
+                title: title.isEmpty ? "抖音影片" : title,
+                channel: item["author"] as? String ?? "",
+                durationText: PlatformServices.durationText(
+                    seconds: item["duration"] as? Int ?? 0),
+                isLive: false, platform: .douyin,
+                sourceURL: "https://www.douyin.com/video/\(id)",
+                thumbnail: PlatformServices.absoluteImageURL(item["cover"] as? String),
+                streamURL: playURL)
+        }
+        if items.isEmpty {
+            throw YouTubeError.notPlayable("抖音推薦目前沒有影片，稍後再試一次。")
+        }
+        return items
+    }
+
+    /// Unsigned hot-search list.
     static func hotList() async throws -> [DouyinHotWord] {
         let urlString = "https://www.douyin.com/aweme/v1/web/hot/search/list/"
             + "?device_platform=webapp&aid=6383&channel=channel_pc_web&detail_list=1"
@@ -237,6 +275,16 @@ enum DouyinService {
     /// returns no-watermark MP4 items: {ok, platform, title, author,
     /// items: [{type, url, thumb, duration}]}.
     static func fetchPlayback(video: VideoItem) async throws -> PlaybackInfo {
+        // Feed items carry a direct play URL captured at fetch time.
+        if let stream = video.streamURL, let url = URL(string: stream) {
+            var info = PlaybackInfo()
+            info.title = video.title
+            info.author = video.channel
+            info.headers = streamHeaders
+            info.muxedURLsByHeight[0] = url
+            info.diagnostics.append("抖音 推薦串流")
+            return info
+        }
         guard let source = video.sourceURL,
               let encoded = source.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else {
             throw YouTubeError.playbackFailed(

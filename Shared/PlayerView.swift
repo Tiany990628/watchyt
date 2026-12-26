@@ -13,9 +13,11 @@ final class PlayerModel: ObservableObject {
     @Published var isLive = false
 
     private var info: PlaybackInfo?
+    private var currentVideo: VideoItem?
     private var loadTask: Task<Void, Never>?
 
     func load(video: VideoItem, quality: Int) {
+        currentVideo = video
         loadTask?.cancel()
         loadTask = Task { await performLoad(video: video, quality: quality) }
     }
@@ -124,7 +126,11 @@ final class PlayerModel: ObservableObject {
         }
         if Task.isCancelled { return }
         isLoading = false
-        errorMessage = "影片串流載入失敗，可能是網路不穩或這部影片被限制。按「再試一次」，或換一部影片。"
+        if currentVideo?.platform == .douyin, currentVideo?.streamURL != nil {
+            errorMessage = "影片串流載入失敗，抖音連結可能已過期。回推薦列表重新選一部，或按「再試一次」。"
+        } else {
+            errorMessage = "影片串流載入失敗，可能是網路不穩或這部影片被限制。按「再試一次」，或換一部影片。"
+        }
         let lines = info.diagnostics + failures
         diagnosticMessage = lines.isEmpty ? nil : lines.joined(separator: "・")
     }

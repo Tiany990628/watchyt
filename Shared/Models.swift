@@ -26,6 +26,9 @@ struct VideoItem: Codable, Identifiable, Hashable {
     var sourceURL: String?
     /// Thumbnail URL for non-YouTube platforms.
     var thumbnail: String?
+    /// Direct progressive stream URL captured at fetch time (Douyin feed).
+    /// Signed URLs expire; replay failure tells the user to re-pick.
+    var streamURL: String?
 
     var thumbnailURL: URL? {
         if let thumbnail, let url = URL(string: thumbnail) { return url }
@@ -48,6 +51,7 @@ extension VideoItem {
         platform = try container.decodeIfPresent(Platform.self, forKey: .platform) ?? .youtube
         sourceURL = try container.decodeIfPresent(String.self, forKey: .sourceURL)
         thumbnail = try container.decodeIfPresent(String.self, forKey: .thumbnail)
+        streamURL = try container.decodeIfPresent(String.self, forKey: .streamURL)
     }
 }
 

@@ -125,81 +125,154 @@ struct BilibiliSearchView: View {
     }
 }
 
-// MARK: - 抖音：熱搜榜
-// 抖音影片搜尋/推薦流需要請求簽名，這版不做假的；熱搜榜是真的。
+// MARK: - 抖音：推薦 + 熱搜榜
+// 推薦 feed 由使用者自己的 YOINK 後端做請求簽名；搜尋被登入牆擋住，不做假的。
 // 貼連結播放只在 iPhone 版（手錶上貼連結不實際）。
 
 struct DouyinHomeView: View {
+    private enum Tab: String, CaseIterable {
+        case feed = "推薦"
+        case hot = "熱搜"
+    }
+
+    @State private var tab: Tab = .feed
+    @State private var feedVideos: [VideoItem] = []
+    @State private var isLoadingFeed = true
+    @State private var feedError: String?
     @State private var hotWords: [DouyinHotWord] = []
-    @State private var isLoading = true
-    @State private var errorMessage: String?
+    @State private var isLoadingHot = true
+    @State private var hotError: String?
+    @State private var hotLoaded = false
 
     var body: some View {
         List {
             Section {
-                Text("抖音搜尋需要簽名，這版先看熱搜榜；想看的影片可以在 iPhone 版貼連結播放。")
-                    .font(.caption2)
-                    .foregroundStyle(Theme.secondaryText)
-                    .listRowBackground(Color.black)
-            }
-
-            Section("熱搜榜") {
-                if isLoading {
-                    HStack(spacing: 8) {
-                        ProgressView()
-                        Text("載入中…")
-                            .foregroundStyle(Theme.secondaryText)
-                    }
-                    .listRowBackground(Color.black)
-                } else if let errorMessage {
-                    ErrorStateView(message: errorMessage) { Task { await load() } }
-                        .listRowBackground(Color.black)
-                } else {
-                    ForEach(hotWords) { hot in
-                        NavigationLink {
-                            DouyinHotDetailView(hot: hot)
-                        } label: {
-                            HStack(spacing: 8) {
-                                Text("\(hot.rank)")
-                                    .font(.body.weight(.bold))
-                                    .foregroundStyle(hot.rank <= 3 ? Theme.accent : Theme.secondaryText)
-                                    .frame(width: 24)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(hot.word)
-                                        .font(.footnote.weight(.semibold))
-                                        .foregroundStyle(.white)
-                                        .lineLimit(2)
-                                    Text(hot.hotText)
-                                        .font(.caption2)
-                                        .foregroundStyle(Theme.secondaryText)
-                                }
-                                Spacer(minLength: 0)
-                            }
-                            .padding(.vertical, 2)
-                        }
-                        .listRowBackground(Color.black)
+                Picker("抖音", selection: $tab) {
+                    ForEach(Tab.allCases, id: \.self) { value in
+                        Text(value.rawValue).tag(value)
                     }
                 }
+                .pickerStyle(.segmented)
+                .listRowBackground(Color.black)
+            }
+
+            if tab == .feed {
+                feedSection
+            } else {
+                hotSection
             }
         }
         .scrollContentBackground(.hidden)
         .background(Color.black)
         .navigationTitle("抖音")
-        .task { await load() }
+        .navigationDestination(for: VideoItem.self) { video in
+            PlayerView(video: video)
+        }
+        .task { await loadFeed() }
+        .onChange(of: tab) { _, newTab in
+            if newTab == .hot, !hotLoaded {
+                Task { await loadHot() }
+            }
+        }
     }
 
-    private func load() async {
-        isLoading = true
-        errorMessage = nil
+    @ViewBuilder
+    private var feedSection: some View {
+        Section("推薦") {
+            if isLoadingFeed {
+                HStack(spacing: 8) {
+                    ProgressView()
+                    Text("載入推薦中…")
+                        .foregroundStyle(Theme.secondaryText)
+                }
+                .listRowBackground(Color.black)
+            } else if let feedError {
+                ErrorStateView(message: feedError) { Task { await loadFeed() } }
+                    .listRowBackground(Color.black)
+            } else {
+                ForEach(feedVideos) { video in
+                    NavigationLink(value: video) {
+                        VideoRow(video: video)
+                    }
+                    .listRowBackground(Color.black)
+                }
+                Button {
+                    Task { await loadFeed() }
+                } label: {
+                    Label("換一批", systemImage: "arrow.clockwise")
+                        .foregroundStyle(.white)
+                }
+                .listRowBackground(Theme.card)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var hotSection: some View {
+        Section("熱搜榜") {
+            if isLoadingHot {
+                HStack(spacing: 8) {
+                    ProgressView()
+                    Text("載入中…")
+                        .foregroundStyle(Theme.secondaryText)
+                }
+                .listRowBackground(Color.black)
+            } else if let hotError {
+                ErrorStateView(message: hotError) { Task { await loadHot() } }
+                    .listRowBackground(Color.black)
+            } else {
+                ForEach(hotWords) { hot in
+                    NavigationLink {
+                        DouyinHotDetailView(hot: hot)
+                    } label: {
+                        HStack(spacing: 8) {
+                            Text("\(hot.rank)")
+                                .font(.body.weight(.bold))
+                                .foregroundStyle(hot.rank <= 3 ? Theme.accent : Theme.secondaryText)
+                                .frame(width: 24)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(hot.word)
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(.white)
+                                    .lineLimit(2)
+                                Text(hot.hotText)
+                                    .font(.caption2)
+                                    .foregroundStyle(Theme.secondaryText)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.vertical, 2)
+                    }
+                    .listRowBackground(Color.black)
+                }
+            }
+        }
+    }
+
+    private func loadFeed() async {
+        isLoadingFeed = true
+        feedError = nil
+        do {
+            feedVideos = try await DouyinService.feed(count: 10)
+        } catch {
+            feedError = error.localizedDescription
+            feedVideos = []
+        }
+        isLoadingFeed = false
+    }
+
+    private func loadHot() async {
+        isLoadingHot = true
+        hotError = nil
         do {
             hotWords = try await DouyinService.hotList()
+            hotLoaded = true
         } catch {
-            errorMessage = error.localizedDescription
+            hotError = error.localizedDescription
             hotWords = []
         }
-        isLoading = false
+        isLoadingHot = false
     }
-
 }
 
 struct DouyinHotDetailView: View {
@@ -229,7 +302,7 @@ struct DouyinHotDetailView: View {
                     .font(.caption)
                     .foregroundStyle(Theme.secondaryText)
                     .listRowBackground(Color.black)
-                Text("抖音搜尋需要請求簽名，這版還不能直接點熱搜看影片。想看的影片可以在 iPhone 版貼連結播放。")
+                Text("熱搜還不能直接點開看影片；回「推薦」分頁有可以直接播放的影片。")
                     .font(.caption2)
                     .foregroundStyle(Theme.secondaryText)
                     .listRowBackground(Color.black)
