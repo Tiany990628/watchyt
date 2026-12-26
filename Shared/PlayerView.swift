@@ -93,7 +93,9 @@ final class PlayerModel: ObservableObject {
             do {
                 let item = try await attempt()
                 let newPlayer = AVPlayer(playerItem: item)
+#if os(iOS)
                 newPlayer.allowsExternalPlayback = true
+#endif
                 player = newPlayer
                 newPlayer.play()
                 if await waitUntilReady(item: item) {
@@ -237,7 +239,9 @@ struct PlayerView: View {
                         Text("720p").tag(720)
                         #endif
                     }
+#if os(iOS)
                     .pickerStyle(.segmented)
+#endif
                     .frame(maxWidth: qualityPickerWidth)
                 }
             }
