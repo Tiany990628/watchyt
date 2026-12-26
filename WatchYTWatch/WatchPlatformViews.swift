@@ -125,14 +125,11 @@ struct BilibiliSearchView: View {
     }
 }
 
-// MARK: - 抖音：熱搜榜 + 貼上連結播放
-// 抖音影片搜尋/推薦流需要請求簽名，這版不做假的；熱搜榜是真的，
-// 播放走貼上分享連結解析。
+// MARK: - 抖音：熱搜榜
+// 抖音影片搜尋/推薦流需要請求簽名，這版不做假的；熱搜榜是真的。
+// 貼連結播放只在 iPhone 版（手錶上貼連結不實際）。
 
 struct DouyinHomeView: View {
-    @State private var linkText = ""
-    @State private var linkError: String?
-    @State private var linkVideo: VideoItem?
     @State private var hotWords: [DouyinHotWord] = []
     @State private var isLoading = true
     @State private var errorMessage: String?
@@ -140,34 +137,10 @@ struct DouyinHomeView: View {
     var body: some View {
         List {
             Section {
-                Text("熱搜榜 + 連結播放")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .listRowBackground(Color.black)
-                Text("抖音搜尋需要簽名，這版先不做。把抖音分享連結貼上來就能播。")
+                Text("抖音搜尋需要簽名，這版先看熱搜榜；想看的影片可以在 iPhone 版貼連結播放。")
                     .font(.caption2)
                     .foregroundStyle(Theme.secondaryText)
                     .listRowBackground(Color.black)
-            }
-
-            Section("貼上抖音連結") {
-                TextField("抖音分享連結", text: $linkText)
-                    .submitLabel(.go)
-                    .onSubmit(playLink)
-                    .listRowBackground(Theme.card)
-                Button {
-                    playLink()
-                } label: {
-                    Label("播放這個連結", systemImage: "play.fill")
-                }
-                .listRowBackground(Theme.card)
-                .disabled(linkText.trimmingCharacters(in: .whitespaces).isEmpty)
-                if let linkError {
-                    Text(linkError)
-                        .font(.caption2)
-                        .foregroundStyle(Theme.accent)
-                        .listRowBackground(Color.black)
-                }
             }
 
             Section("熱搜榜") {
@@ -212,9 +185,6 @@ struct DouyinHomeView: View {
         .scrollContentBackground(.hidden)
         .background(Color.black)
         .navigationTitle("抖音")
-        .navigationDestination(item: $linkVideo) { video in
-            PlayerView(video: video)
-        }
         .task { await load() }
     }
 
@@ -230,22 +200,10 @@ struct DouyinHomeView: View {
         isLoading = false
     }
 
-    private func playLink() {
-        guard let item = VideoLinkParser.makeVideoItem(from: linkText),
-              item.platform == .douyin else {
-            linkError = "看不懂這個連結，請貼上抖音單支影片的分享連結。"
-            return
-        }
-        linkError = nil
-        linkVideo = item
-    }
 }
 
 struct DouyinHotDetailView: View {
     let hot: DouyinHotWord
-    @State private var linkText = ""
-    @State private var linkError: String?
-    @State private var linkVideo: VideoItem?
 
     var body: some View {
         List {
@@ -271,47 +229,15 @@ struct DouyinHotDetailView: View {
                     .font(.caption)
                     .foregroundStyle(Theme.secondaryText)
                     .listRowBackground(Color.black)
-                Text("抖音搜尋需要請求簽名，這版還不能直接點熱搜看影片。把相關影片的分享連結貼上來就能播。")
+                Text("抖音搜尋需要請求簽名，這版還不能直接點熱搜看影片。想看的影片可以在 iPhone 版貼連結播放。")
                     .font(.caption2)
                     .foregroundStyle(Theme.secondaryText)
                     .listRowBackground(Color.black)
             }
 
-            Section("貼上抖音連結") {
-                TextField("抖音分享連結", text: $linkText)
-                    .submitLabel(.go)
-                    .onSubmit(playLink)
-                    .listRowBackground(Theme.card)
-                Button {
-                    playLink()
-                } label: {
-                    Label("播放這個連結", systemImage: "play.fill")
-                }
-                .listRowBackground(Theme.card)
-                .disabled(linkText.trimmingCharacters(in: .whitespaces).isEmpty)
-                if let linkError {
-                    Text(linkError)
-                        .font(.caption2)
-                        .foregroundStyle(Theme.accent)
-                        .listRowBackground(Color.black)
-                }
-            }
         }
         .scrollContentBackground(.hidden)
         .background(Color.black)
         .navigationTitle("熱搜")
-        .navigationDestination(item: $linkVideo) { video in
-            PlayerView(video: video)
-        }
-    }
-
-    private func playLink() {
-        guard let item = VideoLinkParser.makeVideoItem(from: linkText),
-              item.platform == .douyin else {
-            linkError = "看不懂這個連結，請貼上抖音單支影片的分享連結。"
-            return
-        }
-        linkError = nil
-        linkVideo = item
     }
 }

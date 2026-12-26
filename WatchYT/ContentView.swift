@@ -61,7 +61,7 @@ struct ContentView: View {
                     }
                     HStack {
                         SettingsRow(symbol: "music.note", color: .black,
-                                    title: "抖音", value: "熱搜榜・連結播放")
+                                    title: "抖音", value: "熱搜榜")
                         Spacer()
                     }
                     HStack {
