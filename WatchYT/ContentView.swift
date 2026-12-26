@@ -111,6 +111,7 @@ struct ContentView: View {
     }
 
 }
+}
 
 /// Colored rounded-square icon + title (+ optional trailing value), the
 /// standard iOS settings-row look.
