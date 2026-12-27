@@ -651,24 +651,21 @@ struct PlayerView: View {
             }
             .padding(.horizontal, 6).padding(.top, 2)
 
-            Button {
-                model.togglePlayPause()
-                if model.isPlaying { scheduleOverlayHide() }
-                else { overlayTask?.cancel(); overlayVisible = true }
-            } label: {
-                Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.title3)
-                    .foregroundStyle(.white)
-                    .frame(width: 48, height: 48)
-                    .background(.black.opacity(0.45), in: Circle())
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(model.isPlaying ? L("暫停") : L("播放"))
-
             VStack {
                 Spacer()
                 HStack(spacing: 8) {
+                    Button {
+                        model.togglePlayPause()
+                        if model.isPlaying { scheduleOverlayHide() }
+                        else { overlayTask?.cancel(); overlayVisible = true }
+                    } label: {
+                        Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
+                            .foregroundStyle(.white)
+                            .frame(width: 36, height: 32)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(model.isPlaying ? L("暫停") : L("播放"))
                     Button {
                         library.toggleFavorite(video)
                     } label: {
