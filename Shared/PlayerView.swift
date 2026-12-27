@@ -205,6 +205,16 @@ final class PlayerModel: ObservableObject {
                     isBuffering = false
                     stopLoadingClock()
                     startStallMonitor(player: newPlayer)
+                    if currentVideo?.platform == .douyin {
+                        NotificationCenter.default.publisher(
+                            for: AVPlayerItem.didPlayToEndTimeNotification, object: item)
+                            .receive(on: DispatchQueue.main)
+                            .sink { [weak newPlayer] _ in
+                                newPlayer?.seek(to: .zero)
+                                newPlayer?.play()
+                            }
+                            .store(in: &cancellables)
+                    }
                     return
                 }
                 let code = item.error.map { let e = $0 as NSError; return " \(e.domain) \(e.code)" } ?? ""

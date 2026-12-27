@@ -125,132 +125,104 @@ struct BilibiliSearchView: View {
 // 推薦 feed 由使用者自己的 YOINK 後端做請求簽名；搜尋被登入牆擋住，不做假的。
 // 貼連結播放只在 iPhone 版（手錶上貼連結不實際）。
 
+/// Douyin opens straight into the full-screen vertical feed, like the
+/// real app: first video auto-plays, swipe / crown for the next one.
+/// Search and hot search live on overlay buttons, not a list first.
 struct DouyinHomeView: View {
-    private enum Tab: CaseIterable {
-        case feed
-        case hot
-
-        var title: String {
-            switch self {
-            case .feed: return L("推薦")
-            case .hot: return L("熱搜")
-            }
-        }
-    }
-
-    @State private var tab: Tab = .feed
-    @State private var feedVideos: [VideoItem] = []
-    @State private var isLoadingFeed = true
-    @State private var feedError: String?
-    @State private var hotWords: [DouyinHotWord] = []
-    @State private var isLoadingHot = true
-    @State private var hotError: String?
-    @State private var hotLoaded = false
-    @State private var pagerIndex = 0
-    @State private var showPager = false
+    @State private var videos: [VideoItem] = []
+    @State private var feedID = UUID()
+    @State private var isLoading = true
+    @State private var errorMessage: String?
+    @State private var showSearch = false
+    @State private var showHot = false
     @State private var searchText = ""
-    @State private var submittedQuery: String?
+    @State private var hotWords: [DouyinHotWord] = []
+    @State private var isLoadingHot = false
+    @State private var hotError: String?
 
     var body: some View {
-        List {
-            Section {
-                TextField(L("搜尋抖音"), text: $searchText)
-                    .submitLabel(.search)
-                    .onSubmit {
-                        let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-                        if !trimmed.isEmpty, submittedQuery == nil { submittedQuery = trimmed }
-                    }
-                    .listRowBackground(Theme.card)
-            }
-            Section {
-                // Segmented picker style is unavailable on watchOS.
-                HStack(spacing: 8) {
-                    ForEach(Tab.allCases, id: \.self) { value in
-                        Button {
-                            withAnimation(.spring(duration: 0.3, bounce: 0)) { tab = value }
-                        } label: {
-                            Text(value.title)
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(tab == value ? .black : .white)
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .contentShape(Rectangle())
-                                .padding(.vertical, 6)
-                                .background(tab == value ? Color.white : Theme.card,
-                                            in: Capsule())
-                        }
-                        .buttonStyle(PressableStyle())
-                    }
+        ZStack {
+            Color.black.ignoresSafeArea()
+            if isLoading {
+                VStack(spacing: 10) {
+                    ProgressView().tint(.white)
+                    Text(L("載入影片中…"))
+                        .font(.footnote).foregroundStyle(.white)
                 }
-                .listRowBackground(Color.black)
-            }
-
-            if tab == .feed {
-                feedSection
+            } else if let errorMessage {
+                ErrorStateView(message: errorMessage) { Task { await loadFeed() } }
+                    .padding(.horizontal, 8)
             } else {
-                hotSection
+                DouyinFeedPagerView(videos: videos, startIndex: 0)
+                    .id(feedID)
+                    .ignoresSafeArea()
             }
+            overlayButtons
         }
-        .scrollContentBackground(.hidden)
-        .background(Color.black)
-        .navigationTitle(L("抖音"))
-        .navigationDestination(isPresented: $showPager) {
-            DouyinFeedPagerView(videos: feedVideos, startIndex: pagerIndex)
-        }
-        .navigationDestination(item: $submittedQuery) { query in
-            DouyinSearchView(query: query)
-        }
+        .background(Color.black.ignoresSafeArea())
+        .navigationTitle("")
         .task { await loadFeed() }
-        .onChange(of: tab) { _, newTab in
-            if newTab == .hot, !hotLoaded {
-                Task { await loadHot() }
-            }
-        }
+        .sheet(isPresented: $showSearch) { searchSheet }
+        .sheet(isPresented: $showHot) { hotSheet }
     }
 
-    @ViewBuilder
-    private var feedSection: some View {
-        Section(L("推薦")) {
-            if isLoadingFeed {
-                LoadingRowsView()
-                    .listRowBackground(Color.black)
-            } else if let feedError {
-                ErrorStateView(message: feedError) { Task { await loadFeed() } }
-                    .listRowBackground(Color.black)
-            } else {
-                ForEach(Array(feedVideos.enumerated()), id: \.element.id) { index, video in
-                    Button { if !showPager { pagerIndex = index; showPager = true } } label: {
-                        VideoRow(video: video)
-                    }
-                    .buttonStyle(PressableStyle())
-                    .listRowBackground(Color.black)
-                }
-                Button {
-                    Task { await loadFeed() }
-                } label: {
-                    Label(L("換一批"), systemImage: "arrow.clockwise")
+    private var overlayButtons: some View {
+        VStack {
+            HStack(spacing: 8) {
+                Spacer()
+                Button { showHot = true; Task { await loadHot() } } label: {
+                    Image(systemName: "flame.fill")
                         .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                        .contentShape(Rectangle())
+                        .frame(width: 34, height: 34)
+                        .background(.black.opacity(0.45), in: Circle())
+                        .contentShape(Circle())
                 }
-                .listRowBackground(Theme.card)
+                .buttonStyle(.plain)
+                .accessibilityLabel(L("熱搜"))
+                Button { showSearch = true } label: {
+                    Image(systemName: "magnifyingglass")
+                        .foregroundStyle(.white)
+                        .frame(width: 34, height: 34)
+                        .background(.black.opacity(0.45), in: Circle())
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L("搜尋抖音"))
             }
+            .padding(.horizontal, 6)
+            Spacer()
         }
     }
 
-    @ViewBuilder
-    private var hotSection: some View {
-        Section(L("熱搜榜")) {
+    private var searchSheet: some View {
+        VStack(spacing: 12) {
+            TextField(L("搜尋抖音"), text: $searchText)
+                .submitLabel(.search)
+                .onSubmit { submitSearch(searchText) }
+            Button {
+                submitSearch(searchText)
+            } label: {
+                Label(L("搜尋"), systemImage: "magnifyingglass")
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(Theme.chrome)
+        }
+        .padding(.horizontal, 8)
+        .navigationTitle(L("搜尋抖音"))
+    }
+
+    private var hotSheet: some View {
+        List {
             if isLoadingHot {
-                LoadingRowsView()
-                    .listRowBackground(Color.black)
+                LoadingRowsView().listRowBackground(Color.black)
             } else if let hotError {
                 ErrorStateView(message: hotError) { Task { await loadHot() } }
                     .listRowBackground(Color.black)
             } else {
                 ForEach(hotWords) { hot in
-                    NavigationLink {
-                        DouyinHotDetailView(hot: hot)
-                    } label: {
+                    Button { submitSearch(hot.word) } label: {
                         HStack(spacing: 8) {
                             Text("\(hot.rank)")
                                 .font(.body.weight(.bold).monospacedDigit())
@@ -267,37 +239,65 @@ struct DouyinHomeView: View {
                             }
                             Spacer(minLength: 0)
                         }
-                        .padding(.vertical, 2)
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                         .contentShape(Rectangle())
                     }
+                    .buttonStyle(PressableStyle())
                     .listRowBackground(Color.black)
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(Color.black)
+        .navigationTitle(L("熱搜榜"))
+    }
+
+    private func submitSearch(_ raw: String) {
+        let query = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return }
+        showSearch = false
+        showHot = false
+        Task { await loadSearch(query) }
     }
 
     private func loadFeed() async {
-        isLoadingFeed = true
-        feedError = nil
+        isLoading = true
+        errorMessage = nil
         do {
-            feedVideos = try await DouyinService.feed(count: 10)
+            videos = try await DouyinService.feed(count: 10)
+            feedID = UUID()
         } catch {
-            feedError = error.localizedDescription
-            feedVideos = []
+            errorMessage = error.localizedDescription
+            videos = []
         }
-        isLoadingFeed = false
+        isLoading = false
+    }
+
+    private func loadSearch(_ query: String) async {
+        isLoading = true
+        errorMessage = nil
+        do {
+            let results = try await DouyinService.search(keyword: query)
+            if results.isEmpty {
+                errorMessage = L("推薦裡找不到相關影片，換個關鍵字試試。")
+            } else {
+                videos = results
+                feedID = UUID()
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+        isLoading = false
     }
 
     private func loadHot() async {
+        guard hotWords.isEmpty, !isLoadingHot else { return }
         isLoadingHot = true
         hotError = nil
         do {
             hotWords = try await DouyinService.hotList()
-            hotLoaded = true
         } catch {
             hotError = error.localizedDescription
-            hotWords = []
         }
         isLoadingHot = false
     }
@@ -389,7 +389,7 @@ struct DouyinFeedPagerView: View {
         }
         .tabViewStyle(.verticalPage)
         .background(Color.black.ignoresSafeArea())
-        .navigationTitle(L("抖音"))
+        .navigationTitle("")
         .onChange(of: index) { _, newIndex in
             if newIndex >= videos.count - 2 { Task { await loadMore() } }
         }
