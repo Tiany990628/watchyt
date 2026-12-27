@@ -15,14 +15,16 @@ struct BilibiliHomeView: View {
             Section {
                 TextField(L("搜尋 Bilibili"), text: $searchText)
                     .submitLabel(.search)
-                    .onSubmit {
-                        let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-                        if !trimmed.isEmpty, submittedQuery == nil {
-                            SearchHistoryStore.record(platform: "bilibili", keyword: trimmed)
-                            submittedQuery = trimmed
-                        }
-                    }
+                    .onSubmit { submitSearch() }
                     .listRowBackground(Theme.card)
+                Button { submitSearch() } label: {
+                    Label(L("搜尋"), systemImage: "magnifyingglass")
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Theme.chrome)
+                .listRowBackground(Color.black)
             }
 
             SearchHistorySection(platform: "bilibili") { keyword in
@@ -57,6 +59,14 @@ struct BilibiliHomeView: View {
             BilibiliSearchView(query: query)
         }
         .task { await load() }
+    }
+
+    private func submitSearch() {
+        let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty, submittedQuery == nil {
+            SearchHistoryStore.record(platform: "bilibili", keyword: trimmed)
+            submittedQuery = trimmed
+        }
     }
 
     private func load() async {

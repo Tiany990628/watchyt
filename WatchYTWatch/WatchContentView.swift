@@ -144,14 +144,16 @@ struct YouTubeHomeView: View {
             Section {
                 TextField(L("搜尋影片"), text: $searchText)
                     .submitLabel(.search)
-                    .onSubmit {
-                        let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-                        if !trimmed.isEmpty, submittedQuery == nil {
-                            SearchHistoryStore.record(platform: "youtube", keyword: trimmed)
-                            submittedQuery = trimmed
-                        }
-                    }
+                    .onSubmit { submitSearch() }
                     .listRowBackground(Theme.card)
+                Button { submitSearch() } label: {
+                    Label(L("搜尋"), systemImage: "magnifyingglass")
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Theme.chrome)
+                .listRowBackground(Color.black)
             }
 
             SearchHistorySection(platform: "youtube") { keyword in
@@ -177,6 +179,14 @@ struct YouTubeHomeView: View {
         .navigationTitle("YouTube")
         .navigationDestination(item: $submittedQuery) { query in
             ResultsView(title: query, query: query)
+        }
+    }
+
+    private func submitSearch() {
+        let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty, submittedQuery == nil {
+            SearchHistoryStore.record(platform: "youtube", keyword: trimmed)
+            submittedQuery = trimmed
         }
     }
 }
