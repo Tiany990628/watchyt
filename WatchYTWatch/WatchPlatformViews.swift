@@ -5,6 +5,7 @@ import SwiftUI
 struct BilibiliHomeView: View {
     @State private var searchText = ""
     @State private var submittedQuery: String?
+    @State private var showSearchField = false
     @State private var videos: [VideoItem] = []
     @State private var isLoading = true
     @State private var errorMessage: String?
@@ -12,23 +13,36 @@ struct BilibiliHomeView: View {
 
     var body: some View {
         List {
-            Section {
-                TextField(L("搜尋 Bilibili"), text: $searchText)
-                    .submitLabel(.search)
-                    .onSubmit { submitSearch() }
-                    .listRowBackground(Theme.card)
-                Button { submitSearch() } label: {
-                    Label(L("搜尋"), systemImage: "magnifyingglass")
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(Theme.chrome)
-                .listRowBackground(Color.black)
-            }
-
+            // History first, like Douyin: a TextField grabs focus and
+            // jumps straight to the keyboard, hiding history. The field
+            // only appears after tapping the input row.
             SearchHistorySection(platform: "bilibili") { keyword in
                 if submittedQuery == nil { submittedQuery = keyword }
+            }
+
+            Section {
+                if showSearchField {
+                    TextField(L("搜尋 Bilibili"), text: $searchText)
+                        .submitLabel(.search)
+                        .onSubmit { submitSearch() }
+                        .listRowBackground(Theme.card)
+                    Button { submitSearch() } label: {
+                        Label(L("搜尋"), systemImage: "magnifyingglass")
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Theme.chrome)
+                    .listRowBackground(Color.black)
+                } else {
+                    Button { showSearchField = true } label: {
+                        Label(L("搜尋 Bilibili"), systemImage: "magnifyingglass")
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressableStyle())
+                    .listRowBackground(Theme.card)
+                }
             }
 
             Section(L("熱門")) {
@@ -58,6 +72,7 @@ struct BilibiliHomeView: View {
         .navigationDestination(item: $submittedQuery) { query in
             BilibiliSearchView(query: query)
         }
+        .onDisappear { showSearchField = false }
         .task { await load() }
     }
 

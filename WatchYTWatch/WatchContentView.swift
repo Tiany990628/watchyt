@@ -138,26 +138,40 @@ struct PlatformRow: View {
 struct YouTubeHomeView: View {
     @State private var searchText = ""
     @State private var submittedQuery: String?
+    @State private var showSearchField = false
 
     var body: some View {
         List {
-            Section {
-                TextField(L("搜尋影片"), text: $searchText)
-                    .submitLabel(.search)
-                    .onSubmit { submitSearch() }
-                    .listRowBackground(Theme.card)
-                Button { submitSearch() } label: {
-                    Label(L("搜尋"), systemImage: "magnifyingglass")
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(Theme.chrome)
-                .listRowBackground(Color.black)
-            }
-
+            // History first, like Douyin: a TextField grabs focus and
+            // jumps straight to the keyboard, hiding history. The field
+            // only appears after tapping the input row.
             SearchHistorySection(platform: "youtube") { keyword in
                 if submittedQuery == nil { submittedQuery = keyword }
+            }
+
+            Section {
+                if showSearchField {
+                    TextField(L("搜尋影片"), text: $searchText)
+                        .submitLabel(.search)
+                        .onSubmit { submitSearch() }
+                        .listRowBackground(Theme.card)
+                    Button { submitSearch() } label: {
+                        Label(L("搜尋"), systemImage: "magnifyingglass")
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Theme.chrome)
+                    .listRowBackground(Color.black)
+                } else {
+                    Button { showSearchField = true } label: {
+                        Label(L("搜尋影片"), systemImage: "magnifyingglass")
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressableStyle())
+                    .listRowBackground(Theme.card)
+                }
             }
 
             Section(L("分類")) {
@@ -180,6 +194,7 @@ struct YouTubeHomeView: View {
         .navigationDestination(item: $submittedQuery) { query in
             ResultsView(title: query, query: query)
         }
+        .onDisappear { showSearchField = false }
     }
 
     private func submitSearch() {
