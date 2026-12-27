@@ -146,10 +146,22 @@ struct DouyinHomeView: View {
     @State private var isLoadingHot = true
     @State private var hotError: String?
     @State private var hotLoaded = false
-    @State private var selected: VideoItem?
+    @State private var pagerIndex = 0
+    @State private var showPager = false
+    @State private var searchText = ""
+    @State private var submittedQuery: String?
 
     var body: some View {
         List {
+            Section {
+                TextField(L("搜尋抖音"), text: $searchText)
+                    .submitLabel(.search)
+                    .onSubmit {
+                        let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if !trimmed.isEmpty, submittedQuery == nil { submittedQuery = trimmed }
+                    }
+                    .listRowBackground(Theme.card)
+            }
             Section {
                 // Segmented picker style is unavailable on watchOS.
                 HStack(spacing: 8) {
@@ -181,8 +193,11 @@ struct DouyinHomeView: View {
         .scrollContentBackground(.hidden)
         .background(Color.black)
         .navigationTitle(L("抖音"))
-        .navigationDestination(item: $selected) { video in
-            PlayerView(video: video)
+        .navigationDestination(isPresented: $showPager) {
+            DouyinFeedPagerView(videos: feedVideos, startIndex: pagerIndex)
+        }
+        .navigationDestination(item: $submittedQuery) { query in
+            DouyinSearchView(query: query)
         }
         .task { await loadFeed() }
         .onChange(of: tab) { _, newTab in
@@ -202,8 +217,8 @@ struct DouyinHomeView: View {
                 ErrorStateView(message: feedError) { Task { await loadFeed() } }
                     .listRowBackground(Color.black)
             } else {
-                ForEach(feedVideos) { video in
-                    Button { if selected == nil { selected = video } } label: {
+                ForEach(Array(feedVideos.enumerated()), id: \.element.id) { index, video in
+                    Button { if !showPager { pagerIndex = index; showPager = true } } label: {
                         VideoRow(video: video)
                     }
                     .buttonStyle(PressableStyle())
@@ -325,5 +340,116 @@ struct DouyinHotDetailView: View {
         .scrollContentBackground(.hidden)
         .background(Color.black)
         .navigationTitle(L("熱搜"))
+    }
+}
+
+
+/// Vertical swipe feed: crown / swipe up-down, current page auto-plays,
+/// neighbours show thumbnails only so one player runs at a time.
+struct DouyinFeedPagerView: View {
+    @State private var videos: [VideoItem]
+    @State private var index: Int
+    @State private var loadingMore = false
+
+    init(videos: [VideoItem], startIndex: Int) {
+        _videos = State(initialValue: videos)
+        _index = State(initialValue: min(startIndex, max(videos.count - 1, 0)))
+    }
+
+    var body: some View {
+        TabView(selection: $index) {
+            ForEach(Array(videos.enumerated()), id: \.element.id) { i, video in
+                Group {
+                    if i == index {
+                        PlayerView(video: video)
+                    } else {
+                        ZStack {
+                            Color.black.ignoresSafeArea()
+                            if let thumb = video.thumbnailURL {
+                                AsyncImage(url: thumb) { image in
+                                    image.resizable().scaledToFill()
+                                } placeholder: { Color.black }
+                                .ignoresSafeArea()
+                                .opacity(0.6)
+                            }
+                            VStack {
+                                Spacer()
+                                Text(video.title)
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(.white)
+                                    .lineLimit(2)
+                                    .padding(.horizontal, 10)
+                                    .padding(.bottom, 12)
+                            }
+                        }
+                    }
+                }
+                .tag(i)
+            }
+        }
+        .tabViewStyle(.verticalPage)
+        .background(Color.black.ignoresSafeArea())
+        .navigationTitle(L("抖音"))
+        .onChange(of: index) { _, newIndex in
+            if newIndex >= videos.count - 2 { Task { await loadMore() } }
+        }
+    }
+
+    private func loadMore() async {
+        guard !loadingMore else { return }
+        loadingMore = true
+        if let more = try? await DouyinService.feed(count: 10) {
+            let known = Set(videos.map(\.id))
+            videos += more.filter { !known.contains($0.id) }
+        }
+        loadingMore = false
+    }
+}
+
+struct DouyinSearchView: View {
+    let query: String
+    @State private var videos: [VideoItem] = []
+    @State private var isLoading = true
+    @State private var errorMessage: String?
+    @State private var pagerIndex = 0
+    @State private var showPager = false
+
+    var body: some View {
+        List {
+            if isLoading {
+                LoadingRowsView().listRowBackground(Color.black)
+            } else if let errorMessage {
+                ErrorStateView(message: errorMessage) { Task { await load() } }
+                    .listRowBackground(Color.black)
+            } else {
+                ForEach(Array(videos.enumerated()), id: \.element.id) { index, video in
+                    Button { if !showPager { pagerIndex = index; showPager = true } } label: {
+                        VideoRow(video: video)
+                    }
+                    .buttonStyle(PressableStyle())
+                    .listRowBackground(Color.black)
+                }
+            }
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .background(Color.black)
+        .navigationTitle(query)
+        .navigationDestination(isPresented: $showPager) {
+            DouyinFeedPagerView(videos: videos, startIndex: pagerIndex)
+        }
+        .task(id: query) { await load() }
+    }
+
+    private func load() async {
+        isLoading = true
+        errorMessage = nil
+        do {
+            videos = try await DouyinService.search(keyword: query)
+        } catch {
+            errorMessage = error.localizedDescription
+            videos = []
+        }
+        isLoading = false
     }
 }

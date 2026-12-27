@@ -250,6 +250,29 @@ enum DouyinService {
         return items
     }
 
+    /// Keyword search over the recommendation pool (Douyin's own search
+    /// API is login-walled, 2483). Fetches several feed batches and
+    /// filters by title/author; honest empty result when nothing matches.
+    static func search(keyword: String) async throws -> [VideoItem] {
+        async let a = feed(count: 20)
+        async let b = feed(count: 20)
+        async let c = feed(count: 20)
+        var seen = Set<String>()
+        var matches: [VideoItem] = []
+        for batch in [try await a, try await b, try await c] {
+            for video in batch where seen.insert(video.id).inserted {
+                if video.title.localizedCaseInsensitiveContains(keyword)
+                    || video.channel.localizedCaseInsensitiveContains(keyword) {
+                    matches.append(video)
+                }
+            }
+        }
+        if matches.isEmpty {
+            throw YouTubeError.notPlayable(L("推薦裡找不到相關影片，換個關鍵字試試。"))
+        }
+        return matches
+    }
+
     /// Unsigned hot-search list.
     static func hotList() async throws -> [DouyinHotWord] {
         let urlString = "https://www.douyin.com/aweme/v1/web/hot/search/list/"

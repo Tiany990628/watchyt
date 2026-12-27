@@ -60,6 +60,14 @@ final class PlayerModel: ObservableObject {
         loadingClockTask = nil
     }
 
+    /// watchOS defaults to a silent/ambient route; without .playback the
+    /// video plays with no sound on the Watch speaker.
+    static func activateAudioSession() {
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playback, mode: .moviePlayback)
+        try? session.setActive(true)
+    }
+
     func load(video: VideoItem, quality: Int) {
         currentVideo = video
         loadTask?.cancel()
@@ -188,6 +196,9 @@ final class PlayerModel: ObservableObject {
                 newPlayer.allowsExternalPlayback = true
 #endif
                 player = newPlayer
+                Self.activateAudioSession()
+                newPlayer.isMuted = false
+                newPlayer.volume = 1
                 newPlayer.play()
                 if await waitUntilFirstFrame(player: newPlayer, item: item) {
                     isLoading = false
@@ -416,6 +427,10 @@ struct PlayerView: View {
     let video: VideoItem
     @EnvironmentObject private var library: LibraryStore
     @StateObject private var model = PlayerModel()
+#if os(watchOS)
+    @State private var overlayVisible = true
+    @State private var overlayTask: Task<Void, Never>?
+#endif
 
     var body: some View {
         Group {
@@ -453,7 +468,7 @@ struct PlayerView: View {
                 VideoPlayer(player: player)
                     .ignoresSafeArea()
                     .opacity(model.hasFirstFrame ? 1 : 0)
-                watchOverlay
+                if overlayVisible { watchOverlay }
                 if model.showLoadingOverlay {
                     VStack(spacing: 8) {
                         ProgressView().tint(.white)
@@ -527,6 +542,24 @@ struct PlayerView: View {
             }
         }
         .navigationTitle("")
+        .simultaneousGesture(TapGesture().onEnded {
+            withAnimation(.easeInOut(duration: 0.2)) { overlayVisible.toggle() }
+            if overlayVisible { scheduleOverlayHide() }
+        })
+        .onChange(of: model.hasFirstFrame) { _, ready in
+            if ready { scheduleOverlayHide() }
+        }
+        .onAppear { scheduleOverlayHide() }
+    }
+
+    private func scheduleOverlayHide() {
+        overlayTask?.cancel()
+        overlayTask = Task {
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            if !Task.isCancelled {
+                withAnimation(.easeInOut(duration: 0.25)) { overlayVisible = false }
+            }
+        }
     }
 
     /// Compact bottom overlay; the system playback chrome (pause/scrub/Done)
@@ -534,14 +567,14 @@ struct PlayerView: View {
     private var watchOverlay: some View {
         VStack {
             Spacer()
-            HStack(spacing: 14) {
+            HStack(spacing: 8) {
                 Button {
                     library.toggleFavorite(video)
                 } label: {
                     Image(systemName: library.isFavorite(video) ? "heart.fill" : "heart")
                         .contentTransition(.symbolEffect(.replace))
                         .foregroundStyle(library.isFavorite(video) ? Theme.accent : .white)
-                        .frame(width: 44, height: 44)
+                        .frame(width: 32, height: 32)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -555,16 +588,16 @@ struct PlayerView: View {
                     Text("\(library.quality)p")
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(.white)
-                        .frame(width: 44, height: 44)
+                        .frame(width: 36, height: 32)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(L10nFormat.qualityAccessibility(quality: library.quality))
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 7)
-            .background(.ultraThinMaterial, in: Capsule())
-            .padding(.bottom, 6)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(.black.opacity(0.45), in: Capsule())
+            .padding(.bottom, 4)
         }
     }
 #endif
