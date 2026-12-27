@@ -144,6 +144,8 @@ struct SettingsRow: View {
                     .foregroundStyle(.tertiary)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
     }
 }
 
@@ -168,6 +170,8 @@ struct QualityView: View {
                                         .fontWeight(.semibold)
                                 }
                             }
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .cardRow(separator: quality != 720, separatorLeading: 12)

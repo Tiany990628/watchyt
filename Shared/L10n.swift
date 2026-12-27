@@ -180,6 +180,8 @@ struct LanguagePickerView: View {
                                         .fontWeight(.semibold)
                                 }
                             }
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .cardRow(separator: index != AppLanguage.allCases.count - 1,
@@ -206,7 +208,10 @@ struct LanguagePickerView: View {
                                 .fontWeight(.semibold)
                         }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
             }
         }
 #endif

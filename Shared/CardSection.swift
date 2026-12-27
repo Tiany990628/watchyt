@@ -42,7 +42,7 @@ extension View {
     func cardRow(separator: Bool = true, separatorLeading: CGFloat = 51) -> some View {
         padding(.horizontal, 12)
             .padding(.vertical, 7)
-            .frame(minHeight: 44)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .contentShape(Rectangle())
             .overlay(alignment: .bottom) {
                 if separator {
