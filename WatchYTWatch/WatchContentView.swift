@@ -5,6 +5,12 @@ import SwiftUI
 struct WatchContentView: View {
     @EnvironmentObject private var library: LibraryStore
 
+    private var versionText: String {
+        let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+        let b = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""
+        return "WristPlay \(v) (\(b))"
+    }
+
     var body: some View {
         NavigationStack {
             List {
@@ -60,12 +66,26 @@ struct WatchContentView: View {
                 .listRowBackground(Color.black)
 
                 NavigationLink {
+                    QualityPickerView()
+                } label: {
+                    PlatformRow(symbol: "rectangle.stack.fill", title: L("預設畫質"), value: "\(library.quality)p")
+                }
+                .buttonStyle(PressableStyle())
+                .listRowBackground(Color.black)
+
+                NavigationLink {
                     LanguagePickerView()
                 } label: {
                     PlatformRow(symbol: "globe", title: L("語言"))
                 }
                 .buttonStyle(PressableStyle())
                 .listRowBackground(Color.black)
+
+                Text(versionText)
+                    .font(.caption2)
+                    .foregroundStyle(.gray)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .listRowBackground(Color.black)
             }
             .listStyle(.plain)
             .environment(\.defaultMinListRowHeight, 42)
@@ -79,6 +99,7 @@ struct WatchContentView: View {
 struct PlatformRow: View {
     let symbol: String
     let title: String
+    var value: String? = nil
 
     private var glyphSize: CGFloat {
         switch symbol {
@@ -102,6 +123,11 @@ struct PlatformRow: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             Spacer(minLength: 0)
+            if let value {
+                Text(value)
+                    .font(.body)
+                    .foregroundStyle(.gray)
+            }
         }
         .padding(.vertical, 3)
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -147,5 +173,39 @@ struct YouTubeHomeView: View {
         .navigationDestination(item: $submittedQuery) { query in
             ResultsView(title: query, query: query)
         }
+    }
+}
+
+
+struct QualityPickerView: View {
+    @EnvironmentObject private var library: LibraryStore
+
+    var body: some View {
+        List {
+            ForEach([360, 480, 720], id: \.self) { quality in
+                Button {
+                    library.quality = quality
+                } label: {
+                    HStack {
+                        Text("\(quality)p")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(.white)
+                        Spacer()
+                        if library.quality == quality {
+                            Image(systemName: "checkmark")
+                                .foregroundStyle(Theme.chrome)
+                                .fontWeight(.semibold)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(PressableStyle())
+                .listRowBackground(Theme.card)
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(Color.black)
+        .navigationTitle(L("預設畫質"))
     }
 }
