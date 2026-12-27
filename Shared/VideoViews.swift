@@ -129,7 +129,7 @@ struct ErrorStateView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.borderedProminent)
-            .tint(Theme.accent)
+            .tint(Theme.chrome)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 16)
@@ -248,7 +248,7 @@ struct StoredListView: View {
                                 onClear()
                             } label: {
                                 Label(L("清除全部"), systemImage: "trash")
-                                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
@@ -294,6 +294,9 @@ struct StoredListView: View {
 #endif
         }
         .navigationTitle(title)
+#if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+#endif
         .navigationDestination(item: $selected) { video in
             PlayerView(video: video)
         }

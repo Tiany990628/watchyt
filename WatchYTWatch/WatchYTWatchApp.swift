@@ -10,7 +10,7 @@ struct WatchYTWatchApp: App {
             WatchContentView()
                 .id(appLanguage)
                 .environmentObject(library)
-                .tint(Theme.accent)
+                .tint(Theme.chrome)
         }
     }
 }

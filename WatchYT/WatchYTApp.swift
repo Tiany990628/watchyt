@@ -17,7 +17,7 @@ struct WatchYTApp: App {
                 .id(appLanguage)
                 .environmentObject(library)
                 .preferredColorScheme(.dark)
-                .tint(Theme.accent)
+                .tint(Theme.chrome)
         }
     }
 }

@@ -519,7 +519,7 @@ struct PlayerView: View {
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.borderedProminent)
-                        .tint(Theme.accent)
+                        .tint(Theme.chrome)
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 8)
@@ -628,7 +628,7 @@ struct PlayerView: View {
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.borderedProminent)
-                        .tint(Theme.accent)
+                        .tint(Theme.chrome)
                         .controlSize(.small)
                     }
                     .padding(.vertical, 12)

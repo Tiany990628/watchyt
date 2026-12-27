@@ -22,7 +22,7 @@ struct ContentView: View {
                                 emptyMessage: L("在播放頁按「收藏」，影片就會出現在這裡。")
                             )
                         } label: {
-                            SettingsRow(symbol: "heart.fill", color: Theme.accent,
+                            SettingsRow(symbol: "heart.fill",
                                         title: L("收藏"),
                                         value: library.favorites.isEmpty ? nil : "\(library.favorites.count)",
                                         chevron: true)
@@ -38,8 +38,7 @@ struct ContentView: View {
                                 onClear: { library.clearHistory() }
                             )
                         } label: {
-                            SettingsRow(symbol: "clock.arrow.circlepath",
-                                        color: Theme.graphite, title: L("觀看紀錄"),
+                            SettingsRow(symbol: "clock.fill", title: L("觀看紀錄"),
                                         value: library.history.isEmpty ? nil : "\(library.history.count)",
                                         chevron: true)
                         }
@@ -51,8 +50,7 @@ struct ContentView: View {
                         NavigationLink {
                             QualityView()
                         } label: {
-                            SettingsRow(symbol: "rectangle.on.rectangle.angled",
-                                        color: Theme.graphite, title: L("預設畫質"),
+                            SettingsRow(symbol: "rectangle.stack.fill", title: L("預設畫質"),
                                         value: "\(library.quality)p", chevron: true)
                         }
                         .buttonStyle(PressableStyle())
@@ -60,23 +58,40 @@ struct ContentView: View {
                     }
 
                     CardSection(header: L("手錶平台")) {
-                        SettingsRow(symbol: "play.rectangle.fill", color: .red,
-                                    title: "YouTube")
-                            .cardRow()
-                        SettingsRow(symbol: "music.note", color: .black,
-                                    title: L("抖音"))
-                            .cardRow()
-                        SettingsRow(symbol: "tv.fill",
-                                    color: Color(red: 0.98, green: 0.45, blue: 0.62),
-                                    title: "Bilibili")
-                            .cardRow(separator: false)
+                        NavigationLink {
+                            PlatformInfoView(symbol: "play.rectangle.fill", title: "YouTube",
+                                             feature: L("搜尋・分類"))
+                        } label: {
+                            SettingsRow(symbol: "play.rectangle.fill", title: "YouTube",
+                                        chevron: true)
+                        }
+                        .buttonStyle(PressableStyle())
+                        .cardRow()
+                        NavigationLink {
+                            PlatformInfoView(symbol: "music.note", title: L("抖音"),
+                                             feature: L("推薦・熱搜榜"))
+                        } label: {
+                            SettingsRow(symbol: "music.note", title: L("抖音"),
+                                        chevron: true)
+                        }
+                        .buttonStyle(PressableStyle())
+                        .cardRow()
+                        NavigationLink {
+                            PlatformInfoView(symbol: "tv.fill", title: "Bilibili",
+                                             feature: L("熱門・搜尋"))
+                        } label: {
+                            SettingsRow(symbol: "tv.fill", title: "Bilibili",
+                                        chevron: true)
+                        }
+                        .buttonStyle(PressableStyle())
+                        .cardRow(separator: false)
                     }
 
                     CardSection(header: L("說明")) {
                         NavigationLink {
                             LanguagePickerView()
                         } label: {
-                            SettingsRow(symbol: "globe", color: Theme.graphite, title: L("語言"),
+                            SettingsRow(symbol: "globe", title: L("語言"),
                                         value: AppLanguage.current.displayName,
                                         chevron: true)
                         }
@@ -85,7 +100,7 @@ struct ContentView: View {
                         NavigationLink {
                             HelpView()
                         } label: {
-                            SettingsRow(symbol: "applewatch", color: Theme.graphite,
+                            SettingsRow(symbol: "applewatch",
                                         title: L("使用說明"), chevron: true)
                         }
                         .buttonStyle(PressableStyle())
@@ -93,8 +108,7 @@ struct ContentView: View {
                         NavigationLink {
                             AboutView()
                         } label: {
-                            SettingsRow(symbol: "info.circle.fill",
-                                        color: Theme.graphite, title: L("關於 WristPlay"),
+                            SettingsRow(symbol: "info.circle.fill", title: L("關於 WristPlay"),
                                         chevron: true)
                         }
                         .buttonStyle(PressableStyle())
@@ -112,22 +126,34 @@ struct ContentView: View {
     }
 }
 
-/// Colored rounded-square icon (29pt, radius 7) + title + optional value.
+/// Graphite rounded-square icon tile (29pt, radius 7) + white glyph +
+/// title + optional value. Every row shares the same tile; identity is
+/// the glyph shape, never tile colour.
 struct SettingsRow: View {
     let symbol: String
-    let color: Color
     let title: String
     var value: String?
     var chevron: Bool = false
 
+    /// Optical glyph sizing: wide/solid glyphs render larger than
+    /// outline ones at the same point size, so nudge per symbol.
+    private var glyphSize: CGFloat {
+        switch symbol {
+        case "tv.fill": return 13
+        case "music.note", "globe", "applewatch": return 16
+        default: return 15
+        }
+    }
+
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 8) {
             Image(systemName: symbol)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.system(size: glyphSize, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 29, height: 29)
-                .background(color, in: RoundedRectangle(cornerRadius: 7))
+                .background(Theme.graphite, in: RoundedRectangle(cornerRadius: 7))
                 .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(Theme.tileBorder, lineWidth: 1))
+                .padding(.trailing, 4)
             Text(title)
                 .font(.body)
                 .foregroundStyle(.primary)
@@ -150,6 +176,36 @@ struct SettingsRow: View {
     }
 }
 
+/// What a watch platform offers, opened from the home platform rows so
+/// every chevron row leads somewhere real.
+struct PlatformInfoView: View {
+    let symbol: String
+    let title: String
+    let feature: String
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 24) {
+                CardSection {
+                    SettingsRow(symbol: symbol, title: title, value: feature)
+                        .cardRow(separator: false)
+                }
+                CardSection(header: L("在 Apple Watch 上看")) {
+                    Text(L("打開 iPhone 的「Watch」App，進入「我的手錶」，往下找到 WristPlay，按「安裝」即可將手錶版裝到 Apple Watch。"))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .cardRow(separator: false, separatorLeading: 12)
+                }
+            }
+            .padding(.vertical, 16)
+        }
+        .background(Color(.systemGroupedBackground))
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
 struct QualityView: View {
     @EnvironmentObject private var library: LibraryStore
 
@@ -163,15 +219,16 @@ struct QualityView: View {
                         } label: {
                             HStack {
                                 Text("\(quality)p")
+                                    .font(.body)
                                     .foregroundStyle(.primary)
                                 Spacer()
                                 if library.quality == quality {
                                     Image(systemName: "checkmark")
-                                        .foregroundStyle(Theme.accent)
+                                        .foregroundStyle(Theme.chrome)
                                         .fontWeight(.semibold)
                                 }
                             }
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(PressableStyle())
@@ -222,7 +279,7 @@ struct HelpView: View {
                          separator: Bool) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: symbol)
-                .foregroundStyle(Theme.accent)
+                .foregroundStyle(Theme.chrome)
                 .frame(width: 28)
             VStack(alignment: .leading, spacing: 4) {
                 Text(L(title))
@@ -250,11 +307,13 @@ struct AboutView: View {
             VStack(spacing: 24) {
                 CardSection {
                     HStack(spacing: 12) {
-                        Image(systemName: "play.rectangle.fill")
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 29, height: 29)
-                            .background(Theme.graphite, in: RoundedRectangle(cornerRadius: 7))
+                        Image("AppIconImage")
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 44, height: 44)
+                            .clipShape(RoundedRectangle(cornerRadius: 10))
+                            .overlay(RoundedRectangle(cornerRadius: 10)
+                                .strokeBorder(Theme.tileBorder, lineWidth: 1))
                         VStack(alignment: .leading, spacing: 2) {
                             Text("WristPlay")
                                 .font(.headline)

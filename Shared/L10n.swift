@@ -172,15 +172,16 @@ struct LanguagePickerView: View {
                         } label: {
                             HStack {
                                 Text(language.displayName)
+                                    .font(.body)
                                     .foregroundStyle(.primary)
                                 Spacer()
                                 if appLanguage == language.rawValue {
                                     Image(systemName: "checkmark")
-                                        .foregroundStyle(Theme.accent)
+                                        .foregroundStyle(Theme.chrome)
                                         .fontWeight(.semibold)
                                 }
                             }
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(PressableStyle())
@@ -205,7 +206,7 @@ struct LanguagePickerView: View {
                         Spacer()
                         if appLanguage == language.rawValue {
                             Image(systemName: "checkmark")
-                                .foregroundStyle(Theme.accent)
+                                .foregroundStyle(Theme.chrome)
                                 .fontWeight(.semibold)
                         }
                     }
@@ -218,6 +219,9 @@ struct LanguagePickerView: View {
 #endif
         }
         .navigationTitle(L("語言"))
+#if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+#endif
     }
 }
 

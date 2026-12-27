@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Watch home: a platform list in the watchOS system style —
-/// round colorful icon + name rows on black.
+/// round graphite icon + name rows on black (glyph shape, not colour).
 struct WatchContentView: View {
     @EnvironmentObject private var library: LibraryStore
 
@@ -11,7 +11,7 @@ struct WatchContentView: View {
                 NavigationLink {
                     YouTubeHomeView()
                 } label: {
-                    PlatformRow(symbol: "play.rectangle.fill", color: .red, title: "YouTube")
+                    PlatformRow(symbol: "play.rectangle.fill", title: "YouTube")
                 }
                 .buttonStyle(PressableStyle())
                 .listRowBackground(Color.black)
@@ -19,8 +19,7 @@ struct WatchContentView: View {
                 NavigationLink {
                     DouyinHomeView()
                 } label: {
-                    PlatformRow(symbol: "music.note", color: .black, title: L("抖音"),
-                                iconBorder: true)
+                    PlatformRow(symbol: "music.note", title: L("抖音"))
                 }
                 .buttonStyle(PressableStyle())
                 .listRowBackground(Color.black)
@@ -28,9 +27,7 @@ struct WatchContentView: View {
                 NavigationLink {
                     BilibiliHomeView()
                 } label: {
-                    PlatformRow(symbol: "tv.fill",
-                                color: Color(red: 0.98, green: 0.45, blue: 0.62),
-                                title: "Bilibili")
+                    PlatformRow(symbol: "tv.fill", title: "Bilibili")
                 }
                 .buttonStyle(PressableStyle())
                 .listRowBackground(Color.black)
@@ -43,7 +40,7 @@ struct WatchContentView: View {
                         emptyMessage: L("在播放頁按「收藏」，影片就會出現在這裡。")
                     )
                 } label: {
-                    PlatformRow(symbol: "heart.fill", color: Theme.accent, title: L("收藏"))
+                    PlatformRow(symbol: "heart.fill", title: L("收藏"))
                 }
                 .buttonStyle(PressableStyle())
                 .listRowBackground(Color.black)
@@ -57,7 +54,7 @@ struct WatchContentView: View {
                         onClear: { library.clearHistory() }
                     )
                 } label: {
-                    PlatformRow(symbol: "clock.fill", color: Theme.graphite, title: L("觀看紀錄"))
+                    PlatformRow(symbol: "clock.fill", title: L("觀看紀錄"))
                 }
                 .buttonStyle(PressableStyle())
                 .listRowBackground(Color.black)
@@ -65,7 +62,7 @@ struct WatchContentView: View {
                 NavigationLink {
                     LanguagePickerView()
                 } label: {
-                    PlatformRow(symbol: "globe", color: Theme.graphite, title: L("語言"))
+                    PlatformRow(symbol: "globe", title: L("語言"))
                 }
                 .buttonStyle(PressableStyle())
                 .listRowBackground(Color.black)
@@ -81,22 +78,24 @@ struct WatchContentView: View {
 
 struct PlatformRow: View {
     let symbol: String
-    let color: Color
     let title: String
-    var iconBorder = false
+
+    private var glyphSize: CGFloat {
+        switch symbol {
+        case "tv.fill": return 14
+        case "music.note", "globe": return 17
+        default: return 16
+        }
+    }
 
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: symbol)
-                .font(.system(size: 16, weight: .semibold))
+                .font(.system(size: glyphSize, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 34, height: 34)
-                .background(color, in: Circle())
-                .overlay {
-                    if iconBorder {
-                        Circle().strokeBorder(.white.opacity(0.35), lineWidth: 1)
-                    }
-                }
+                .background(Theme.graphite, in: Circle())
+                .overlay(Circle().strokeBorder(Theme.tileBorder, lineWidth: 1))
             Text(title)
                 .font(.body.weight(.semibold))
                 .foregroundStyle(.white)
