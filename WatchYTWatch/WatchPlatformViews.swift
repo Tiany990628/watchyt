@@ -149,6 +149,7 @@ struct DouyinHomeView: View {
     @State private var isLoading = true
     @State private var errorMessage: String?
     @State private var showSearch = false
+    @State private var showSearchField = false
     @State private var showHot = false
     @State private var searchText = ""
     @State private var hotWords: [DouyinHotWord] = []
@@ -229,31 +230,44 @@ struct DouyinHomeView: View {
     }
 
     private var searchSheet: some View {
+        // History first: a TextField in a watchOS sheet grabs focus and
+        // jumps straight to the keyboard, hiding history. The field only
+        // appears after tapping the input row.
         List {
-            Section {
-                VStack(spacing: 12) {
-            TextField(L("搜尋抖音"), text: $searchText)
-                .submitLabel(.search)
-                .onSubmit { submitSearch(searchText) }
-            Button {
-                submitSearch(searchText)
-            } label: {
-                Label(L("搜尋"), systemImage: "magnifyingglass")
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(Theme.chrome)
-                }
-            }
-            .listRowBackground(Theme.card)
             SearchHistorySection(platform: "douyin") { keyword in
                 submitSearch(keyword)
             }
+            Section {
+                if showSearchField {
+                    VStack(spacing: 12) {
+                        TextField(L("搜尋抖音"), text: $searchText)
+                            .submitLabel(.search)
+                            .onSubmit { submitSearch(searchText) }
+                        Button {
+                            submitSearch(searchText)
+                        } label: {
+                            Label(L("搜尋"), systemImage: "magnifyingglass")
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(Theme.chrome)
+                    }
+                } else {
+                    Button { showSearchField = true } label: {
+                        Label(L("搜尋抖音"), systemImage: "magnifyingglass")
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressableStyle())
+                }
+            }
+            .listRowBackground(Theme.card)
         }
         .scrollContentBackground(.hidden)
         .background(Color.black)
         .navigationTitle(L("搜尋抖音"))
+        .onDisappear { showSearchField = false }
     }
 
     private var hotSheet: some View {

@@ -455,7 +455,6 @@ struct PlayerView: View {
     @State private var volumeVisible = false
     @State private var volumeTask: Task<Void, Never>?
     @FocusState private var crownFocused: Bool
-    @Environment(\.dismiss) private var dismiss
 #endif
 
     var body: some View {
@@ -633,26 +632,9 @@ struct PlayerView: View {
     }
 
     /// Custom controls: tap video shows/hides (never pauses directly);
-    /// centre button pauses/resumes; favorite + quality together below.
+    /// pause + favorite together in one bar; quality lives on watch home.
     private var watchOverlay: some View {
         ZStack {
-            VStack {
-                HStack {
-                    Button { dismiss() } label: {
-                        Image(systemName: "chevron.left")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 30, height: 30)
-                            .background(.black.opacity(0.4), in: Circle())
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(.plain)
-                    Spacer()
-                }
-                Spacer()
-            }
-            .padding(.horizontal, 6).padding(.top, 2)
-
             VStack {
                 Spacer()
                 HStack(spacing: 8) {
@@ -679,18 +661,6 @@ struct PlayerView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(library.isFavorite(video) ? L("取消收藏") : L("收藏"))
-                    Button {
-                        library.quality = library.quality == 360 ? 480
-                            : library.quality == 480 ? 720 : 360
-                    } label: {
-                        Text("\(library.quality)p")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 36, height: 32)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(L10nFormat.qualityAccessibility(quality: library.quality))
                 }
                 .padding(.horizontal, 8).padding(.vertical, 3)
                 .background(.black.opacity(0.45), in: Capsule())
