@@ -13,18 +13,6 @@ struct ContentView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 24) {
-                    CardSection(header: L("播放")) {
-                        NavigationLink {
-                            QualityView()
-                        } label: {
-                            SettingsRow(symbol: "rectangle.on.rectangle.angled",
-                                        color: .blue, title: L("預設畫質"),
-                                        value: "\(library.quality)p", chevron: true)
-                        }
-                        .buttonStyle(.plain)
-                        .cardRow(separator: false)
-                    }
-
                     CardSection(header: L("我的")) {
                         NavigationLink {
                             StoredListView(
@@ -34,10 +22,12 @@ struct ContentView: View {
                                 emptyMessage: L("在播放頁按「收藏」，影片就會出現在這裡。")
                             )
                         } label: {
-                            SettingsRow(symbol: "heart.fill", color: .pink,
-                                        title: L("收藏"), chevron: true)
+                            SettingsRow(symbol: "heart.fill", color: Theme.accent,
+                                        title: L("收藏"),
+                                        value: library.favorites.isEmpty ? nil : "\(library.favorites.count)",
+                                        chevron: true)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(PressableStyle())
                         .cardRow()
                         NavigationLink {
                             StoredListView(
@@ -49,55 +39,65 @@ struct ContentView: View {
                             )
                         } label: {
                             SettingsRow(symbol: "clock.arrow.circlepath",
-                                        color: .orange, title: L("觀看紀錄"),
+                                        color: Theme.graphite, title: L("觀看紀錄"),
+                                        value: library.history.isEmpty ? nil : "\(library.history.count)",
                                         chevron: true)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(PressableStyle())
+                        .cardRow(separator: false)
+                    }
+
+                    CardSection(header: L("播放")) {
+                        NavigationLink {
+                            QualityView()
+                        } label: {
+                            SettingsRow(symbol: "rectangle.on.rectangle.angled",
+                                        color: Theme.graphite, title: L("預設畫質"),
+                                        value: "\(library.quality)p", chevron: true)
+                        }
+                        .buttonStyle(PressableStyle())
                         .cardRow(separator: false)
                     }
 
                     CardSection(header: L("手錶平台")) {
                         SettingsRow(symbol: "play.rectangle.fill", color: .red,
-                                    title: "YouTube", value: L("搜尋・分類"))
+                                    title: "YouTube")
                             .cardRow()
                         SettingsRow(symbol: "music.note", color: .black,
-                                    title: L("抖音"), value: L("推薦・熱搜榜"))
+                                    title: L("抖音"))
                             .cardRow()
                         SettingsRow(symbol: "tv.fill",
                                     color: Color(red: 0.98, green: 0.45, blue: 0.62),
-                                    title: "Bilibili", value: L("熱門・搜尋"))
+                                    title: "Bilibili")
                             .cardRow(separator: false)
                     }
 
                     CardSection(header: L("說明")) {
-                        SettingsRow(symbol: "person.crop.circle.fill",
-                                    color: .gray, title: L("帳號"), value: L("免登入"))
-                            .cardRow()
                         NavigationLink {
                             LanguagePickerView()
                         } label: {
-                            SettingsRow(symbol: "globe", color: .blue, title: L("語言"),
+                            SettingsRow(symbol: "globe", color: Theme.graphite, title: L("語言"),
                                         value: AppLanguage.current.displayName,
                                         chevron: true)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(PressableStyle())
                         .cardRow()
                         NavigationLink {
                             HelpView()
                         } label: {
-                            SettingsRow(symbol: "applewatch", color: .green,
+                            SettingsRow(symbol: "applewatch", color: Theme.graphite,
                                         title: L("使用說明"), chevron: true)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(PressableStyle())
                         .cardRow()
                         NavigationLink {
                             AboutView()
                         } label: {
                             SettingsRow(symbol: "info.circle.fill",
-                                        color: .indigo, title: L("關於 WristPlay"),
+                                        color: Theme.graphite, title: L("關於 WristPlay"),
                                         chevron: true)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(PressableStyle())
                         .cardRow(separator: false)
                     }
                 }
@@ -121,12 +121,13 @@ struct SettingsRow: View {
     var chevron: Bool = false
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             Image(systemName: symbol)
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 29, height: 29)
                 .background(color, in: RoundedRectangle(cornerRadius: 7))
+                .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(Theme.tileBorder, lineWidth: 1))
             Text(title)
                 .font(.body)
                 .foregroundStyle(.primary)
@@ -173,8 +174,9 @@ struct QualityView: View {
                             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(PressableStyle())
                         .cardRow(separator: quality != 720, separatorLeading: 12)
+                        .animation(.spring(duration: 0.3, bounce: 0), value: library.quality)
                     }
                 }
             }
@@ -252,7 +254,7 @@ struct AboutView: View {
                             .font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(.white)
                             .frame(width: 29, height: 29)
-                            .background(Color.red, in: RoundedRectangle(cornerRadius: 7))
+                            .background(Theme.graphite, in: RoundedRectangle(cornerRadius: 7))
                         VStack(alignment: .leading, spacing: 2) {
                             Text("WristPlay")
                                 .font(.headline)

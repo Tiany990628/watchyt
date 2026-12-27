@@ -25,12 +25,9 @@ struct BilibiliHomeView: View {
 
             Section(L("熱門")) {
                 if isLoading {
-                    HStack(spacing: 8) {
-                        ProgressView()
-                        Text(L("載入中…"))
-                            .foregroundStyle(Theme.secondaryText)
-                    }
-                    .listRowBackground(Color.black)
+                    LoadingRowsView()
+                        .listRowBackground(Color.black)
+                        .listRowSeparator(.hidden)
                 } else if let errorMessage {
                     ErrorStateView(message: errorMessage) { Task { await load() } }
                         .listRowBackground(Color.black)
@@ -79,12 +76,9 @@ struct BilibiliSearchView: View {
     var body: some View {
         List {
             if isLoading {
-                HStack(spacing: 8) {
-                    ProgressView()
-                    Text(L("載入中…"))
-                        .foregroundStyle(Theme.secondaryText)
-                }
-                .listRowBackground(Color.black)
+                LoadingRowsView()
+                    .listRowBackground(Color.black)
+                    .listRowSeparator(.hidden)
             } else if let errorMessage {
                 ErrorStateView(message: errorMessage) { Task { await load() } }
                     .listRowBackground(Color.black)
@@ -158,7 +152,7 @@ struct DouyinHomeView: View {
                 HStack(spacing: 8) {
                     ForEach(Tab.allCases, id: \.self) { value in
                         Button {
-                            tab = value
+                            withAnimation(.spring(duration: 0.3, bounce: 0)) { tab = value }
                         } label: {
                             Text(value.title)
                                 .font(.footnote.weight(.semibold))
@@ -169,7 +163,7 @@ struct DouyinHomeView: View {
                                 .background(tab == value ? Color.white : Theme.card,
                                             in: Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(PressableStyle())
                     }
                 }
                 .listRowBackground(Color.black)
@@ -199,12 +193,9 @@ struct DouyinHomeView: View {
     private var feedSection: some View {
         Section(L("推薦")) {
             if isLoadingFeed {
-                HStack(spacing: 8) {
-                    ProgressView()
-                    Text(L("載入推薦中…"))
-                        .foregroundStyle(Theme.secondaryText)
-                }
-                .listRowBackground(Color.black)
+                LoadingRowsView()
+                    .listRowBackground(Color.black)
+                    .listRowSeparator(.hidden)
             } else if let feedError {
                 ErrorStateView(message: feedError) { Task { await loadFeed() } }
                     .listRowBackground(Color.black)
@@ -232,12 +223,9 @@ struct DouyinHomeView: View {
     private var hotSection: some View {
         Section(L("熱搜榜")) {
             if isLoadingHot {
-                HStack(spacing: 8) {
-                    ProgressView()
-                    Text(L("載入中…"))
-                        .foregroundStyle(Theme.secondaryText)
-                }
-                .listRowBackground(Color.black)
+                LoadingRowsView()
+                    .listRowBackground(Color.black)
+                    .listRowSeparator(.hidden)
             } else if let hotError {
                 ErrorStateView(message: hotError) { Task { await loadHot() } }
                     .listRowBackground(Color.black)
@@ -248,7 +236,7 @@ struct DouyinHomeView: View {
                     } label: {
                         HStack(spacing: 8) {
                             Text("\(hot.rank)")
-                                .font(.body.weight(.bold))
+                                .font(.body.weight(.bold).monospacedDigit())
                                 .foregroundStyle(hot.rank <= 3 ? Theme.accent : Theme.secondaryText)
                                 .frame(width: 24)
                             VStack(alignment: .leading, spacing: 2) {

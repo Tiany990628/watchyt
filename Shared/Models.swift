@@ -73,11 +73,29 @@ enum Categories {
     ] }
 }
 
+/// Design tokens. Brand is the space-grey ribbon icon: chrome stays
+/// graphite/silver, colour is reserved for platforms and true accents
+/// (live, favorite, checkmark) so hierarchy reads at a glance.
 enum Theme {
     static let accent = Color(red: 0.91, green: 0.16, blue: 0.20)
     static let background = Color(red: 0.05, green: 0.05, blue: 0.06)
     static let card = Color(red: 0.13, green: 0.13, blue: 0.15)
     static let secondaryText = Color(red: 0.72, green: 0.72, blue: 0.75)
+    /// Quiet icon tile for settings rows (space grey, matches app icon).
+    static let graphite = Color(red: 0.23, green: 0.24, blue: 0.27)
+    static let tileBorder = Color.white.opacity(0.08)
+}
+
+/// Press feedback for card/list rows: scale 0.96 over 150ms ease-out
+/// (better-motion), retargets mid-press, off under Reduce Motion.
+struct PressableStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
+            .opacity(configuration.isPressed ? 0.85 : 1)
+            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
+    }
 }
 
 enum VideoLinkParser {

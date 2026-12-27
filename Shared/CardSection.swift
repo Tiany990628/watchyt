@@ -39,7 +39,7 @@ extension View {
     /// Row inside a CardSection: 12pt inner padding (concentric with the
     /// 19pt card radius and 7pt icon radius), hairline separator inset to
     /// the text edge.
-    func cardRow(separator: Bool = true, separatorLeading: CGFloat = 51) -> some View {
+    func cardRow(separator: Bool = true, separatorLeading: CGFloat = 53) -> some View {
         padding(.horizontal, 12)
             .padding(.vertical, 7)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)

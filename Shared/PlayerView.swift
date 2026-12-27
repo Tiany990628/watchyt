@@ -539,6 +539,7 @@ struct PlayerView: View {
                     library.toggleFavorite(video)
                 } label: {
                     Image(systemName: library.isFavorite(video) ? "heart.fill" : "heart")
+                        .contentTransition(.symbolEffect(.replace))
                         .foregroundStyle(library.isFavorite(video) ? Theme.accent : .white)
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
@@ -562,7 +563,7 @@ struct PlayerView: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 7)
-            .background(.black.opacity(0.45), in: Capsule())
+            .background(.ultraThinMaterial, in: Capsule())
             .padding(.bottom, 6)
         }
     }
@@ -638,7 +639,7 @@ struct PlayerView: View {
             .clipped()
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(model.resolvedTitle ?? video.title)
                             .font(.headline)
@@ -661,7 +662,7 @@ struct PlayerView: View {
                         }
                     }
 
-                    HStack(spacing: 10) {
+                    HStack(spacing: 12) {
                         Button {
                             library.toggleFavorite(video)
                         } label: {

@@ -13,6 +13,7 @@ struct WatchContentView: View {
                 } label: {
                     PlatformRow(symbol: "play.rectangle.fill", color: .red, title: "YouTube")
                 }
+                .buttonStyle(PressableStyle())
                 .listRowBackground(Color.black)
 
                 NavigationLink {
@@ -21,6 +22,7 @@ struct WatchContentView: View {
                     PlatformRow(symbol: "music.note", color: .black, title: L("抖音"),
                                 iconBorder: true)
                 }
+                .buttonStyle(PressableStyle())
                 .listRowBackground(Color.black)
 
                 NavigationLink {
@@ -30,6 +32,7 @@ struct WatchContentView: View {
                                 color: Color(red: 0.98, green: 0.45, blue: 0.62),
                                 title: "Bilibili")
                 }
+                .buttonStyle(PressableStyle())
                 .listRowBackground(Color.black)
 
                 NavigationLink {
@@ -40,8 +43,9 @@ struct WatchContentView: View {
                         emptyMessage: L("在播放頁按「收藏」，影片就會出現在這裡。")
                     )
                 } label: {
-                    PlatformRow(symbol: "heart.fill", color: .red, title: L("收藏"))
+                    PlatformRow(symbol: "heart.fill", color: Theme.accent, title: L("收藏"))
                 }
+                .buttonStyle(PressableStyle())
                 .listRowBackground(Color.black)
 
                 NavigationLink {
@@ -53,15 +57,17 @@ struct WatchContentView: View {
                         onClear: { library.clearHistory() }
                     )
                 } label: {
-                    PlatformRow(symbol: "clock.fill", color: .gray, title: L("觀看紀錄"))
+                    PlatformRow(symbol: "clock.fill", color: Theme.graphite, title: L("觀看紀錄"))
                 }
+                .buttonStyle(PressableStyle())
                 .listRowBackground(Color.black)
 
                 NavigationLink {
                     LanguagePickerView()
                 } label: {
-                    PlatformRow(symbol: "globe", color: .blue, title: L("語言"))
+                    PlatformRow(symbol: "globe", color: Theme.graphite, title: L("語言"))
                 }
+                .buttonStyle(PressableStyle())
                 .listRowBackground(Color.black)
             }
             .listStyle(.plain)
@@ -80,7 +86,7 @@ struct PlatformRow: View {
     var iconBorder = false
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             Image(systemName: symbol)
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(.white)

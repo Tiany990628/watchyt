@@ -4,7 +4,7 @@ struct VideoRow: View {
     let video: VideoItem
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .top, spacing: 12) {
             ZStack(alignment: .bottomTrailing) {
                 AsyncImage(url: video.thumbnailURL) { phase in
                     switch phase {
@@ -89,8 +89,11 @@ struct EmptyStateView: View {
     var body: some View {
         VStack(spacing: 8) {
             Image(systemName: symbol)
-                .font(.title2)
+                .font(.title3.weight(.semibold))
                 .foregroundStyle(Theme.secondaryText)
+                .frame(width: 48, height: 48)
+                .background(Theme.graphite, in: Circle())
+                .overlay(Circle().strokeBorder(Theme.tileBorder, lineWidth: 1))
             Text(title)
                 .font(.headline)
                 .foregroundStyle(.white)
@@ -146,12 +149,9 @@ struct ResultsView: View {
     var body: some View {
         List {
             if isLoading {
-                HStack(spacing: 10) {
-                    ProgressView()
-                    Text(L("載入中…"))
-                        .foregroundStyle(Theme.secondaryText)
-                }
-                .listRowBackground(Theme.background)
+                LoadingRowsView()
+                    .listRowBackground(Theme.background)
+                    .listRowSeparator(.hidden)
             } else if let errorMessage {
                 ErrorStateView(message: errorMessage) { Task { await load() } }
                     .listRowBackground(Theme.background)
@@ -239,9 +239,9 @@ struct StoredListView: View {
                             Button { if selected == nil { selected = video } } label: {
                                 VideoRow(video: video)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(PressableStyle())
                             .cardRow(separator: index != videos.count - 1 || onClear != nil,
-                                     separatorLeading: 150)
+                                     separatorLeading: 152)
                         }
                         if let onClear {
                             Button(role: .destructive) {
@@ -272,7 +272,7 @@ struct StoredListView: View {
                     Button { if selected == nil { selected = video } } label: {
                         VideoRow(video: video)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressableStyle())
                     .listRowBackground(rowBackground)
                 }
                 if let onClear {
@@ -298,5 +298,39 @@ struct StoredListView: View {
         .navigationDestination(item: $selected) { video in
             PlayerView(video: video)
         }
+    }
+}
+
+/// Skeleton rows while loading: reserves the final row height so content
+/// does not jump when results land (layout-shift rule).
+struct LoadingRowsView: View {
+    var body: some View {
+        VStack(spacing: 16) {
+            ForEach(0..<3, id: \.self) { _ in
+                HStack(alignment: .top, spacing: 12) {
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(Theme.card)
+                        .frame(width: thumbWidth, height: thumbWidth * 9 / 16)
+                    VStack(alignment: .leading, spacing: 8) {
+                        RoundedRectangle(cornerRadius: 4).fill(Theme.card)
+                            .frame(height: 12)
+                        RoundedRectangle(cornerRadius: 4).fill(Theme.card)
+                            .frame(width: 90, height: 12)
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L("載入中…"))
+    }
+
+    private var thumbWidth: CGFloat {
+        #if os(watchOS)
+        return 72
+        #else
+        return 128
+        #endif
     }
 }

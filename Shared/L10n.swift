@@ -183,9 +183,10 @@ struct LanguagePickerView: View {
                             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(PressableStyle())
                         .cardRow(separator: index != AppLanguage.allCases.count - 1,
                                  separatorLeading: 12)
+                        .animation(.spring(duration: 0.3, bounce: 0), value: appLanguage)
                     }
                 }
             }
@@ -211,7 +212,7 @@ struct LanguagePickerView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableStyle())
             }
         }
 #endif
