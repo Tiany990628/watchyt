@@ -136,19 +136,52 @@ struct PlatformRow: View {
 }
 
 struct YouTubeHomeView: View {
+    var body: some View {
+        List {
+            // Search history lives on the search page, not on the
+            // platform page: it only appears after tapping 搜尋影片.
+            Section {
+                NavigationLink {
+                    YouTubeSearchPageView()
+                } label: {
+                    Label(L("搜尋影片"), systemImage: "magnifyingglass")
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(PressableStyle())
+                .listRowBackground(Theme.card)
+            }
+
+            Section(L("分類")) {
+                ForEach(Categories.all) { category in
+                    NavigationLink {
+                        ResultsView(title: L(category.name), query: category.query)
+                    } label: {
+                        Label(L(category.name), systemImage: category.symbol)
+                            .font(.body.weight(.semibold))
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .listRowBackground(Theme.card)
+                }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(Color.black)
+        .navigationTitle("YouTube")
+    }
+}
+
+/// Search page reached by tapping 搜尋影片: input row on top, recent
+/// searches below. The field only appears after tapping the input row,
+/// so the keyboard never covers the history on entry.
+struct YouTubeSearchPageView: View {
     @State private var searchText = ""
     @State private var submittedQuery: String?
     @State private var showSearchField = false
 
     var body: some View {
         List {
-            // History first, like Douyin: a TextField grabs focus and
-            // jumps straight to the keyboard, hiding history. The field
-            // only appears after tapping the input row.
-            SearchHistorySection(platform: "youtube") { keyword in
-                if submittedQuery == nil { submittedQuery = keyword }
-            }
-
             Section {
                 if showSearchField {
                     TextField(L("搜尋影片"), text: $searchText)
@@ -174,23 +207,13 @@ struct YouTubeHomeView: View {
                 }
             }
 
-            Section(L("分類")) {
-                ForEach(Categories.all) { category in
-                    NavigationLink {
-                        ResultsView(title: L(category.name), query: category.query)
-                    } label: {
-                        Label(L(category.name), systemImage: category.symbol)
-                            .font(.body.weight(.semibold))
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                            .contentShape(Rectangle())
-                    }
-                    .listRowBackground(Theme.card)
-                }
+            SearchHistorySection(platform: "youtube") { keyword in
+                if submittedQuery == nil { submittedQuery = keyword }
             }
         }
         .scrollContentBackground(.hidden)
         .background(Color.black)
-        .navigationTitle("YouTube")
+        .navigationTitle(L("搜尋影片"))
         .navigationDestination(item: $submittedQuery) { query in
             ResultsView(title: query, query: query)
         }

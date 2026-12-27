@@ -3,9 +3,6 @@ import SwiftUI
 // MARK: - Bilibili: 熱門 + 搜尋
 
 struct BilibiliHomeView: View {
-    @State private var searchText = ""
-    @State private var submittedQuery: String?
-    @State private var showSearchField = false
     @State private var videos: [VideoItem] = []
     @State private var isLoading = true
     @State private var errorMessage: String?
@@ -13,36 +10,18 @@ struct BilibiliHomeView: View {
 
     var body: some View {
         List {
-            // History first, like Douyin: a TextField grabs focus and
-            // jumps straight to the keyboard, hiding history. The field
-            // only appears after tapping the input row.
-            SearchHistorySection(platform: "bilibili") { keyword in
-                if submittedQuery == nil { submittedQuery = keyword }
-            }
-
+            // Search history lives on the search page, not on the
+            // platform page: it only appears after tapping 搜尋 Bilibili.
             Section {
-                if showSearchField {
-                    TextField(L("搜尋 Bilibili"), text: $searchText)
-                        .submitLabel(.search)
-                        .onSubmit { submitSearch() }
-                        .listRowBackground(Theme.card)
-                    Button { submitSearch() } label: {
-                        Label(L("搜尋"), systemImage: "magnifyingglass")
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(Theme.chrome)
-                    .listRowBackground(Color.black)
-                } else {
-                    Button { showSearchField = true } label: {
-                        Label(L("搜尋 Bilibili"), systemImage: "magnifyingglass")
-                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(PressableStyle())
-                    .listRowBackground(Theme.card)
+                NavigationLink {
+                    BilibiliSearchPageView()
+                } label: {
+                    Label(L("搜尋 Bilibili"), systemImage: "magnifyingglass")
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(PressableStyle())
+                .listRowBackground(Theme.card)
             }
 
             Section(L("熱門")) {
@@ -69,19 +48,7 @@ struct BilibiliHomeView: View {
         .navigationDestination(item: $selected) { video in
             PlayerView(video: video)
         }
-        .navigationDestination(item: $submittedQuery) { query in
-            BilibiliSearchView(query: query)
-        }
-        .onDisappear { showSearchField = false }
         .task { await load() }
-    }
-
-    private func submitSearch() {
-        let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmed.isEmpty, submittedQuery == nil {
-            SearchHistoryStore.record(platform: "bilibili", keyword: trimmed)
-            submittedQuery = trimmed
-        }
     }
 
     private func load() async {
@@ -94,6 +61,63 @@ struct BilibiliHomeView: View {
             videos = []
         }
         isLoading = false
+    }
+}
+
+/// Search page reached by tapping 搜尋 Bilibili: input row on top,
+/// recent searches below. The field only appears after tapping the
+/// input row, so the keyboard never covers the history on entry.
+struct BilibiliSearchPageView: View {
+    @State private var searchText = ""
+    @State private var submittedQuery: String?
+    @State private var showSearchField = false
+
+    var body: some View {
+        List {
+            Section {
+                if showSearchField {
+                    TextField(L("搜尋 Bilibili"), text: $searchText)
+                        .submitLabel(.search)
+                        .onSubmit { submitSearch() }
+                        .listRowBackground(Theme.card)
+                    Button { submitSearch() } label: {
+                        Label(L("搜尋"), systemImage: "magnifyingglass")
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Theme.chrome)
+                    .listRowBackground(Color.black)
+                } else {
+                    Button { showSearchField = true } label: {
+                        Label(L("搜尋 Bilibili"), systemImage: "magnifyingglass")
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressableStyle())
+                    .listRowBackground(Theme.card)
+                }
+            }
+
+            SearchHistorySection(platform: "bilibili") { keyword in
+                if submittedQuery == nil { submittedQuery = keyword }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(Color.black)
+        .navigationTitle(L("搜尋 Bilibili"))
+        .navigationDestination(item: $submittedQuery) { query in
+            BilibiliSearchView(query: query)
+        }
+        .onDisappear { showSearchField = false }
+    }
+
+    private func submitSearch() {
+        let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty, submittedQuery == nil {
+            SearchHistoryStore.record(platform: "bilibili", keyword: trimmed)
+            submittedQuery = trimmed
+        }
     }
 }
 
@@ -245,13 +269,10 @@ struct DouyinHomeView: View {
     }
 
     private var searchSheet: some View {
-        // History first: a TextField in a watchOS sheet grabs focus and
-        // jumps straight to the keyboard, hiding history. The field only
-        // appears after tapping the input row.
+        // History only inside this sheet (after tapping the search
+        // button), below the input row. The field only appears after
+        // tapping the input row, so the keyboard never covers history.
         List {
-            SearchHistorySection(platform: "douyin") { keyword in
-                submitSearch(keyword)
-            }
             Section {
                 if showSearchField {
                     VStack(spacing: 12) {
@@ -278,6 +299,10 @@ struct DouyinHomeView: View {
                 }
             }
             .listRowBackground(Theme.card)
+
+            SearchHistorySection(platform: "douyin") { keyword in
+                submitSearch(keyword)
+            }
         }
         .scrollContentBackground(.hidden)
         .background(Color.black)
