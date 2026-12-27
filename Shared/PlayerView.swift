@@ -2,6 +2,9 @@ import SwiftUI
 import AVKit
 import AVFoundation
 import Combine
+#if os(watchOS)
+import WatchKit
+#endif
 
 @MainActor
 final class PlayerModel: ObservableObject {
@@ -22,7 +25,9 @@ final class PlayerModel: ObservableObject {
     @Published var hasFirstFrame = false
     /// Buffering stall after first frame (waitingToPlayAtSpecifiedRate).
     @Published var isBuffering = false
-    @Published var isPlaying = false
+    @Published var isPlaying = false {
+        didSet { updateDisplayKeepAlive() }
+    }
     var showLoadingOverlay: Bool { isLoading || isBuffering || (!hasFirstFrame && errorMessage == nil) }
 
     var loadingStageText: String {
@@ -43,6 +48,37 @@ final class PlayerModel: ObservableObject {
     private var loadingClockTask: Task<Void, Never>?
     private var monitorTask: Task<Void, Never>?
     private var cancellables: Set<AnyCancellable> = []
+#if os(watchOS)
+    private var extendedRuntimeSession: WKExtendedRuntimeSession?
+#endif
+
+    /// watchOS has no idle-timer / preventsDisplaySleep API (that
+    /// AVPlayer property is iOS/tvOS/macOS only). The supported way to
+    /// stop the display going fully black mid-video is a frontmost
+    /// extended-runtime session plus the audio background mode and
+    /// Always On: the app stays frontmost/onscreen (dimmed at most)
+    /// while playing instead of suspending to a black screen with
+    /// audio continuing. Released on pause/stop/leave.
+    private func updateDisplayKeepAlive() {
+#if os(watchOS)
+        if isPlaying {
+            guard extendedRuntimeSession == nil,
+                  WKApplication.shared().applicationState == .active else { return }
+            let session = WKExtendedRuntimeSession()
+            extendedRuntimeSession = session
+            session.start()
+        }
+        // Buffering flips isPlaying false briefly; don't churn the
+        // session for that. Explicit pause/stop releases below.
+#endif
+    }
+
+    private func releaseDisplayKeepAlive() {
+#if os(watchOS)
+        extendedRuntimeSession?.invalidate()
+        extendedRuntimeSession = nil
+#endif
+    }
 
     private func startLoadingClock() {
         loadingClockTask?.cancel()
@@ -92,6 +128,7 @@ final class PlayerModel: ObservableObject {
         guard let player else { return }
         if player.timeControlStatus == .playing {
             player.pause(); isPlaying = false
+            releaseDisplayKeepAlive()
             Self.deactivateAudioSession()
         } else {
             Self.activateAudioSession(); player.play(); isPlaying = true
@@ -106,6 +143,7 @@ final class PlayerModel: ObservableObject {
         player?.pause()
         player = nil
         isPlaying = false
+        releaseDisplayKeepAlive()
         Self.deactivateAudioSession()
         downloadProgress = nil
         cleanupTempFiles()
@@ -296,19 +334,16 @@ final class PlayerModel: ObservableObject {
     /// HLS can take >20s), so also require playing/currentTime>0.
     /// 60s timeout before declaring failure.
     private func waitUntilFirstFrame(player: AVPlayer, item: AVPlayerItem) async -> Bool {
-        for _ in 0..<240 {
+        for _ in 0..<120 {
             if Task.isCancelled { return false }
             if item.status == .failed { return false }
             let t = player.currentTime().seconds
-            // Audio can start before video track presents; require a real
-            // presentation size so we don't lift the cover onto black.
-            let hasVideoSize = item.presentationSize.width > 0 && item.presentationSize.height > 0
-            if item.status == .readyToPlay, hasVideoSize,
+            if item.status == .readyToPlay,
                player.timeControlStatus == .playing || (t.isFinite && t > 0.1) {
                 hasFirstFrame = true
                 return true
             }
-            try? await Task.sleep(nanoseconds: 250_000_000)
+            try? await Task.sleep(nanoseconds: 500_000_000)
         }
         return false
     }
@@ -516,18 +551,10 @@ struct PlayerView: View {
                 // Native VideoPlayer chrome conflicts with our overlay:
                 // its centre play button stopped responding after pause.
                 // Disable its hit testing; custom controls below own taps.
-                // Never opacity-hide VideoPlayer: on watchOS the
-                // AVPlayerLayer can stay black after being hidden at
-                // first frame (audio plays, tap redraws). Keep it
-                // visible; opaque cover below hides it until ready.
                 VideoPlayer(player: player)
                     .ignoresSafeArea()
-                    .id(ObjectIdentifier(player))
+                    .opacity(model.hasFirstFrame ? 1 : 0)
                     .allowsHitTesting(false)
-                if !model.hasFirstFrame {
-                    Color.black.ignoresSafeArea()
-                        .allowsHitTesting(false)
-                }
                 Color.clear
                     .contentShape(Rectangle())
                     .ignoresSafeArea()
@@ -717,12 +744,10 @@ struct PlayerView: View {
                     } placeholder: { Color.black }
                     .opacity(0.55)
                     .clipped()
-                    .allowsHitTesting(false)
-                    .zIndex(1)
                 }
                 if let player = model.player {
                     VideoPlayer(player: player)
-                        .id(ObjectIdentifier(player))
+                        .opacity(model.hasFirstFrame ? 1 : 0)
                 }
                 if model.showLoadingOverlay {
                     VStack(spacing: 8) {
