@@ -46,7 +46,7 @@ func L(_ key: String) -> String {
 
 enum L10n {
     static let zhHans: [String: String] = [
-        "播放": "播放", "我的": "我的", "說明": "说明", "收藏": "收藏",
+        "播放": "播放", "暫停": "暂停", "搜尋紀錄": "搜索记录", "清除搜尋紀錄": "清除搜索记录", "我的": "我的", "說明": "说明", "收藏": "收藏",
         "已收藏": "已收藏", "取消收藏": "取消收藏", "觀看紀錄": "观看记录",
         "預設畫質": "默认画质", "畫質": "画质", "手錶平台": "手表平台",
         "搜尋・分類": "搜索・分类", "推薦・熱搜榜": "推荐・热搜榜",
@@ -101,7 +101,7 @@ enum L10n {
     ]
 
     static let en: [String: String] = [
-        "播放": "Play", "我的": "My Library", "說明": "About", "收藏": "Favorites",
+        "播放": "Play", "暫停": "Pause", "搜尋紀錄": "Recent Searches", "清除搜尋紀錄": "Clear Search History", "我的": "My Library", "說明": "About", "收藏": "Favorites",
         "已收藏": "Saved", "取消收藏": "Remove Favorite", "觀看紀錄": "History",
         "預設畫質": "Default Quality", "畫質": "Quality", "手錶平台": "On Apple Watch",
         "搜尋・分類": "Search · Categories", "推薦・熱搜榜": "For You · Trending",

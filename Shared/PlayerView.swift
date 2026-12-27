@@ -84,6 +84,15 @@ final class PlayerModel: ObservableObject {
         loadTask = Task { await buildPlayer(from: info, quality: quality) }
     }
 
+    func togglePlayPause() {
+        guard let player else { return }
+        if player.timeControlStatus == .playing {
+            player.pause(); isPlaying = false
+        } else {
+            Self.activateAudioSession(); player.play(); isPlaying = true
+        }
+    }
+
     func stop() {
         loadTask?.cancel()
         monitorTask?.cancel()
@@ -446,6 +455,7 @@ struct PlayerView: View {
     @State private var volumeVisible = false
     @State private var volumeTask: Task<Void, Never>?
     @FocusState private var crownFocused: Bool
+    @Environment(\.dismiss) private var dismiss
 #endif
 
     var body: some View {
@@ -481,9 +491,20 @@ struct PlayerView: View {
             Color.black.ignoresSafeArea()
 
             if let player = model.player {
+                // Native VideoPlayer chrome conflicts with our overlay:
+                // its centre play button stopped responding after pause.
+                // Disable its hit testing; custom controls below own taps.
                 VideoPlayer(player: player)
                     .ignoresSafeArea()
                     .opacity(model.hasFirstFrame ? 1 : 0)
+                    .allowsHitTesting(false)
+                Color.clear
+                    .contentShape(Rectangle())
+                    .ignoresSafeArea()
+                    .onTapGesture {
+                        withAnimation(.easeInOut(duration: 0.2)) { overlayVisible.toggle() }
+                        if overlayVisible && model.isPlaying { scheduleOverlayHide() }
+                    }
                 if overlayVisible { watchOverlay }
                 if volumeVisible {
                     VStack {
@@ -593,10 +614,6 @@ struct PlayerView: View {
             crownFocused = playing
             if playing { model.player?.volume = Float(crownVolume) }
         }
-        .simultaneousGesture(TapGesture().onEnded {
-            withAnimation(.easeInOut(duration: 0.2)) { overlayVisible.toggle() }
-            if overlayVisible { scheduleOverlayHide() }
-        })
         .onChange(of: model.hasFirstFrame) { _, ready in
             if ready { scheduleOverlayHide() }
         }
@@ -607,48 +624,79 @@ struct PlayerView: View {
         overlayTask?.cancel()
         overlayTask = Task {
             try? await Task.sleep(nanoseconds: 3_000_000_000)
-            if !Task.isCancelled {
+            if !Task.isCancelled && model.isPlaying {
                 withAnimation(.easeInOut(duration: 0.25)) { overlayVisible = false }
             }
         }
     }
 
-    /// Compact bottom overlay; the system playback chrome (pause/scrub/Done)
-    /// stays in charge of transport controls.
+    /// Custom controls: tap video shows/hides (never pauses directly);
+    /// centre button pauses/resumes; favorite + quality together below.
     private var watchOverlay: some View {
-        VStack {
-            Spacer()
-            HStack(spacing: 8) {
-                Button {
-                    library.toggleFavorite(video)
-                } label: {
-                    Image(systemName: library.isFavorite(video) ? "heart.fill" : "heart")
-                        .contentTransition(.symbolEffect(.replace))
-                        .foregroundStyle(library.isFavorite(video) ? Theme.accent : .white)
-                        .frame(width: 32, height: 32)
-                        .contentShape(Rectangle())
+        ZStack {
+            VStack {
+                HStack {
+                    Button { dismiss() } label: {
+                        Image(systemName: "chevron.left")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 30, height: 30)
+                            .background(.black.opacity(0.4), in: Circle())
+                            .contentShape(Circle())
+                    }
+                    .buttonStyle(.plain)
+                    Spacer()
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(library.isFavorite(video) ? L("取消收藏") : L("收藏"))
-
-                // Menu is unavailable on watchOS; tapping cycles quality.
-                Button {
-                    library.quality = library.quality == 360 ? 480
-                        : library.quality == 480 ? 720 : 360
-                } label: {
-                    Text("\(library.quality)p")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 36, height: 32)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(L10nFormat.qualityAccessibility(quality: library.quality))
+                Spacer()
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(.black.opacity(0.45), in: Capsule())
-            .padding(.bottom, 4)
+            .padding(.horizontal, 6).padding(.top, 2)
+
+            Button {
+                model.togglePlayPause()
+                if model.isPlaying { scheduleOverlayHide() }
+                else { overlayTask?.cancel(); overlayVisible = true }
+            } label: {
+                Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
+                    .font(.title3)
+                    .foregroundStyle(.white)
+                    .frame(width: 48, height: 48)
+                    .background(.black.opacity(0.45), in: Circle())
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(model.isPlaying ? L("暫停") : L("播放"))
+
+            VStack {
+                Spacer()
+                HStack(spacing: 8) {
+                    Button {
+                        library.toggleFavorite(video)
+                    } label: {
+                        Image(systemName: library.isFavorite(video) ? "heart.fill" : "heart")
+                            .contentTransition(.symbolEffect(.replace))
+                            .foregroundStyle(library.isFavorite(video) ? Theme.accent : .white)
+                            .frame(width: 32, height: 32)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(library.isFavorite(video) ? L("取消收藏") : L("收藏"))
+                    Button {
+                        library.quality = library.quality == 360 ? 480
+                            : library.quality == 480 ? 720 : 360
+                    } label: {
+                        Text("\(library.quality)p")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 36, height: 32)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(L10nFormat.qualityAccessibility(quality: library.quality))
+                }
+                .padding(.horizontal, 8).padding(.vertical, 3)
+                .background(.black.opacity(0.45), in: Capsule())
+                .padding(.bottom, 4)
+            }
         }
     }
 #endif

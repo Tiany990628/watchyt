@@ -147,10 +147,15 @@ struct YouTubeHomeView: View {
                     .onSubmit {
                         let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
                         if !trimmed.isEmpty, submittedQuery == nil {
+                            SearchHistoryStore.record(platform: "youtube", keyword: trimmed)
                             submittedQuery = trimmed
                         }
                     }
                     .listRowBackground(Theme.card)
+            }
+
+            SearchHistorySection(platform: "youtube") { keyword in
+                if submittedQuery == nil { submittedQuery = keyword }
             }
 
             Section(L("分類")) {

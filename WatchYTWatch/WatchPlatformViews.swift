@@ -18,10 +18,15 @@ struct BilibiliHomeView: View {
                     .onSubmit {
                         let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
                         if !trimmed.isEmpty, submittedQuery == nil {
+                            SearchHistoryStore.record(platform: "bilibili", keyword: trimmed)
                             submittedQuery = trimmed
                         }
                     }
                     .listRowBackground(Theme.card)
+            }
+
+            SearchHistorySection(platform: "bilibili") { keyword in
+                if submittedQuery == nil { submittedQuery = keyword }
             }
 
             Section(L("熱門")) {
@@ -138,6 +143,8 @@ struct DouyinHomeView: View {
     @State private var searchText = ""
     @State private var hotWords: [DouyinHotWord] = []
     @State private var isLoadingHot = false
+    @State private var controlsVisible = true
+    @State private var controlsTask: Task<Void, Never>?
     @State private var hotError: String?
 
     var body: some View {
@@ -157,8 +164,13 @@ struct DouyinHomeView: View {
                     .id(feedID)
                     .ignoresSafeArea()
             }
-            overlayButtons
+            if controlsVisible { overlayButtons }
         }
+        .simultaneousGesture(TapGesture().onEnded {
+            withAnimation(.easeInOut(duration: 0.2)) { controlsVisible = true }
+            scheduleControlsHide()
+        })
+        .onAppear { scheduleControlsHide() }
         .background(Color.black.ignoresSafeArea())
         .navigationTitle("")
         .task { await loadFeed() }
@@ -172,18 +184,20 @@ struct DouyinHomeView: View {
                 Spacer()
                 Button { showHot = true; Task { await loadHot() } } label: {
                     Image(systemName: "flame.fill")
+                        .font(.caption2)
                         .foregroundStyle(.white)
-                        .frame(width: 34, height: 34)
-                        .background(.black.opacity(0.45), in: Circle())
+                        .frame(width: 26, height: 26)
+                        .background(.black.opacity(0.35), in: Circle())
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(L("熱搜"))
                 Button { showSearch = true } label: {
                     Image(systemName: "magnifyingglass")
+                        .font(.caption2)
                         .foregroundStyle(.white)
-                        .frame(width: 34, height: 34)
-                        .background(.black.opacity(0.45), in: Circle())
+                        .frame(width: 26, height: 26)
+                        .background(.black.opacity(0.35), in: Circle())
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
@@ -194,8 +208,20 @@ struct DouyinHomeView: View {
         }
     }
 
+    private func scheduleControlsHide() {
+        controlsTask?.cancel()
+        controlsTask = Task {
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            if !Task.isCancelled {
+                withAnimation(.easeInOut(duration: 0.25)) { controlsVisible = false }
+            }
+        }
+    }
+
     private var searchSheet: some View {
-        VStack(spacing: 12) {
+        List {
+            Section {
+                VStack(spacing: 12) {
             TextField(L("搜尋抖音"), text: $searchText)
                 .submitLabel(.search)
                 .onSubmit { submitSearch(searchText) }
@@ -208,8 +234,15 @@ struct DouyinHomeView: View {
             }
             .buttonStyle(.borderedProminent)
             .tint(Theme.chrome)
+                }
+            }
+            .listRowBackground(Theme.card)
+            SearchHistorySection(platform: "douyin") { keyword in
+                submitSearch(keyword)
+            }
         }
-        .padding(.horizontal, 8)
+        .scrollContentBackground(.hidden)
+        .background(Color.black)
         .navigationTitle(L("搜尋抖音"))
     }
 
@@ -255,6 +288,7 @@ struct DouyinHomeView: View {
     private func submitSearch(_ raw: String) {
         let query = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return }
+        SearchHistoryStore.record(platform: "douyin", keyword: query)
         showSearch = false
         showHot = false
         Task { await loadSearch(query) }
