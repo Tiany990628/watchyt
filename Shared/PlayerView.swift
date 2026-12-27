@@ -73,25 +73,6 @@ final class PlayerModel: ObservableObject {
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
-    private var wasPlayingBeforeInactive = false
-
-    /// Wrist down / app inactive: pause and release audio route so the
-    /// watch is not decoding + streaming to a dark screen.
-    func pauseForInactive() {
-        wasPlayingBeforeInactive = player?.timeControlStatus == .playing
-        player?.pause()
-        isPlaying = false
-        Self.deactivateAudioSession()
-    }
-
-    func resumeFromActive() {
-        guard wasPlayingBeforeInactive, let player else { return }
-        wasPlayingBeforeInactive = false
-        Self.activateAudioSession()
-        player.play()
-        isPlaying = true
-    }
-
     func load(video: VideoItem, quality: Int) {
         currentVideo = video
         loadTask?.cancel()
@@ -486,7 +467,6 @@ final class PlayerModel: ObservableObject {
 struct PlayerView: View {
     let video: VideoItem
     @EnvironmentObject private var library: LibraryStore
-    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var model = PlayerModel()
 #if os(watchOS)
     @State private var overlayVisible = true
@@ -516,10 +496,6 @@ struct PlayerView: View {
         }
         .onDisappear {
             model.stop()
-        }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active { model.resumeFromActive() }
-            else { model.pauseForInactive() }
         }
         .onChange(of: library.quality) { _, newQuality in
             model.changeQuality(video: video, quality: newQuality)
