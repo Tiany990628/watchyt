@@ -163,7 +163,8 @@ struct DouyinHomeView: View {
                             Text(value.title)
                                 .font(.footnote.weight(.semibold))
                                 .foregroundStyle(tab == value ? .black : .white)
-                                .frame(maxWidth: .infinity)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .contentShape(Rectangle())
                                 .padding(.vertical, 6)
                                 .background(tab == value ? Color.white : Theme.card,
                                             in: Capsule())
@@ -219,6 +220,8 @@ struct DouyinHomeView: View {
                 } label: {
                     Label(L("換一批"), systemImage: "arrow.clockwise")
                         .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
                 .listRowBackground(Theme.card)
             }
@@ -260,6 +263,8 @@ struct DouyinHomeView: View {
                             Spacer(minLength: 0)
                         }
                         .padding(.vertical, 2)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
                     }
                     .listRowBackground(Color.black)
                 }

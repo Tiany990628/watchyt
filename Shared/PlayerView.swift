@@ -515,6 +515,8 @@ struct PlayerView: View {
                             model.load(video: video, quality: library.quality)
                         } label: {
                             Label(L("再試一次"), systemImage: "arrow.clockwise")
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.borderedProminent)
                         .tint(Theme.accent)
@@ -538,6 +540,8 @@ struct PlayerView: View {
                 } label: {
                     Image(systemName: library.isFavorite(video) ? "heart.fill" : "heart")
                         .foregroundStyle(library.isFavorite(video) ? Theme.accent : .white)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(library.isFavorite(video) ? L("取消收藏") : L("收藏"))
@@ -550,6 +554,8 @@ struct PlayerView: View {
                     Text("\(library.quality)p")
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(.white)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(L10nFormat.qualityAccessibility(quality: library.quality))
@@ -617,6 +623,8 @@ struct PlayerView: View {
                         } label: {
                             Label(L("再試一次"), systemImage: "arrow.clockwise")
                                 .font(.footnote.weight(.semibold))
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.borderedProminent)
                         .tint(Theme.accent)
@@ -660,6 +668,8 @@ struct PlayerView: View {
                             Label(library.isFavorite(video) ? L("已收藏") : L("收藏"),
                                   systemImage: library.isFavorite(video) ? "heart.fill" : "heart")
                                 .font(.subheadline.weight(.semibold))
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.bordered)
                         .tint(library.isFavorite(video) ? Theme.accent : .primary)

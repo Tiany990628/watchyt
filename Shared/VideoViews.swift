@@ -58,6 +58,7 @@ struct VideoRow: View {
             Spacer(minLength: 0)
         }
         .padding(.vertical, 2)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(video.title)，\(video.channel)\(video.isLive ? "，直播中" : "")")
@@ -121,6 +122,8 @@ struct ErrorStateView: View {
                 retry()
             } label: {
                 Label(L("再試一次"), systemImage: "arrow.clockwise")
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.borderedProminent)
             .tint(Theme.accent)
@@ -246,7 +249,8 @@ struct StoredListView: View {
                                 onClear()
                             } label: {
                                 Label(L("清除全部"), systemImage: "trash")
-                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .foregroundStyle(.red)
@@ -277,7 +281,10 @@ struct StoredListView: View {
                         onClear()
                     } label: {
                         Label(L("清除全部"), systemImage: "trash")
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
                     .listRowBackground(rowBackground)
                 }
             }

@@ -99,6 +99,7 @@ struct PlatformRow: View {
             Spacer(minLength: 0)
         }
         .padding(.vertical, 3)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .contentShape(Rectangle())
     }
 }
@@ -128,6 +129,8 @@ struct YouTubeHomeView: View {
                     } label: {
                         Label(L(category.name), systemImage: category.symbol)
                             .font(.body.weight(.semibold))
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
                     }
                     .listRowBackground(Theme.card)
                 }
