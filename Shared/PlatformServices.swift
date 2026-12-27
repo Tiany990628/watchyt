@@ -250,16 +250,24 @@ enum DouyinService {
         return items
     }
 
-    /// Keyword search over the recommendation pool (Douyin's own search
-    /// API is login-walled, 2483). Fetches several feed batches and
-    /// filters by title/author; honest empty result when nothing matches.
+    /// Keyword search via the YOINK backend (/api/douyin/search), which
+    /// tries Douyin's signed search APIs server-side. Falls back to the
+    /// recommendation pool only when the backend finds nothing.
     static func search(keyword: String) async throws -> [VideoItem] {
+        if let encoded = keyword.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
+           let json = try? await PlatformServices.getJSON(
+               "https://yoinktw.pages.dev/api/douyin/search?keyword=\(encoded)&count=10",
+               headers: ["User-Agent": PlatformServices.mobileUA], timeout: 60),
+           (json["ok"] as? Bool) == true,
+           let videos = json["videos"] as? [[String: Any]] {
+            let items = parseFeedVideos(videos)
+            if !items.isEmpty { return items }
+        }
         async let a = feed(count: 20)
         async let b = feed(count: 20)
-        async let c = feed(count: 20)
         var seen = Set<String>()
         var matches: [VideoItem] = []
-        for batch in [try await a, try await b, try await c] {
+        for batch in [try await a, try await b] {
             for video in batch where seen.insert(video.id).inserted {
                 if video.title.localizedCaseInsensitiveContains(keyword)
                     || video.channel.localizedCaseInsensitiveContains(keyword) {
@@ -268,9 +276,28 @@ enum DouyinService {
             }
         }
         if matches.isEmpty {
-            throw YouTubeError.notPlayable(L("推薦裡找不到相關影片，換個關鍵字試試。"))
+            throw YouTubeError.notPlayable(L("找不到相關影片，換個關鍵字試試。"))
         }
         return matches
+    }
+
+    private static func parseFeedVideos(_ videos: [[String: Any]]) -> [VideoItem] {
+        videos.compactMap { item in
+            guard let id = item["id"] as? String,
+                  let playURL = item["play_url"] as? String,
+                  URL(string: playURL) != nil else { return nil }
+            let rawTitle = (item["title"] as? String) ?? ""
+            let title = rawTitle.components(separatedBy: .newlines).first?
+                .trimmingCharacters(in: .whitespaces) ?? ""
+            return VideoItem(
+                id: id, title: title.isEmpty ? "抖音影片" : title,
+                channel: item["author"] as? String ?? "",
+                durationText: PlatformServices.durationText(seconds: item["duration"] as? Int ?? 0),
+                isLive: false, platform: .douyin,
+                sourceURL: "https://www.douyin.com/video/\(id)",
+                thumbnail: PlatformServices.absoluteImageURL(item["cover"] as? String),
+                streamURL: playURL)
+        }
     }
 
     /// Unsigned hot-search list.

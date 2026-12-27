@@ -22,6 +22,7 @@ final class PlayerModel: ObservableObject {
     @Published var hasFirstFrame = false
     /// Buffering stall after first frame (waitingToPlayAtSpecifiedRate).
     @Published var isBuffering = false
+    @Published var isPlaying = false
     var showLoadingOverlay: Bool { isLoading || isBuffering || (!hasFirstFrame && errorMessage == nil) }
 
     var loadingStageText: String {
@@ -288,6 +289,7 @@ final class PlayerModel: ObservableObject {
             .sink { [weak self] status in
                 guard let self else { return }
                 self.isBuffering = status == .waitingToPlayAtSpecifiedRate && self.hasFirstFrame
+                self.isPlaying = status == .playing
             }
             .store(in: &cancellables)
     }
@@ -440,6 +442,10 @@ struct PlayerView: View {
 #if os(watchOS)
     @State private var overlayVisible = true
     @State private var overlayTask: Task<Void, Never>?
+    @State private var crownVolume = 1.0
+    @State private var volumeVisible = false
+    @State private var volumeTask: Task<Void, Never>?
+    @FocusState private var crownFocused: Bool
 #endif
 
     var body: some View {
@@ -479,6 +485,21 @@ struct PlayerView: View {
                     .ignoresSafeArea()
                     .opacity(model.hasFirstFrame ? 1 : 0)
                 if overlayVisible { watchOverlay }
+                if volumeVisible {
+                    VStack {
+                        HStack(spacing: 6) {
+                            Image(systemName: crownVolume == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                            Text("\(Int(crownVolume * 100))%")
+                                .font(.caption2.weight(.semibold))
+                                .monospacedDigit()
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        .background(.black.opacity(0.5), in: Capsule())
+                        Spacer()
+                    }
+                    .padding(.top, 6)
+                }
                 if model.showLoadingOverlay {
                     VStack(spacing: 8) {
                         ProgressView().tint(.white)
@@ -552,6 +573,26 @@ struct PlayerView: View {
             }
         }
         .navigationTitle("")
+        // Crown = volume only while actually playing; otherwise unfocused
+        // so crown scrolls lists / pages the Douyin feed normally.
+        .focusable(model.isPlaying)
+        .focused($crownFocused)
+        .digitalCrownRotation($crownVolume, from: 0, through: 1, by: 0.05,
+                              sensitivity: .medium, isContinuous: false)
+        .onChange(of: crownVolume) { _, v in
+            guard model.isPlaying else { return }
+            model.player?.volume = Float(v)
+            volumeVisible = true
+            volumeTask?.cancel()
+            volumeTask = Task {
+                try? await Task.sleep(nanoseconds: 1_200_000_000)
+                if !Task.isCancelled { volumeVisible = false }
+            }
+        }
+        .onChange(of: model.isPlaying) { _, playing in
+            crownFocused = playing
+            if playing { model.player?.volume = Float(crownVolume) }
+        }
         .simultaneousGesture(TapGesture().onEnded {
             withAnimation(.easeInOut(duration: 0.2)) { overlayVisible.toggle() }
             if overlayVisible { scheduleOverlayHide() }
