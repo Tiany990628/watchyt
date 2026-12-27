@@ -502,6 +502,7 @@ struct PlayerView: View {
                     .contentShape(Rectangle())
                     .ignoresSafeArea()
                     .onTapGesture {
+                        crownFocused = true
                         withAnimation(.easeInOut(duration: 0.2)) { overlayVisible.toggle() }
                         if overlayVisible && model.isPlaying { scheduleOverlayHide() }
                     }
@@ -594,14 +595,15 @@ struct PlayerView: View {
             }
         }
         .navigationTitle("")
-        // Crown = volume only while actually playing; otherwise unfocused
-        // so crown scrolls lists / pages the Douyin feed normally.
-        .focusable(model.isPlaying)
+        // Crown = volume in the player. Focus must stay on this view:
+        // toggling focusable with isPlaying let VideoPlayer steal the
+        // crown and volume never changed on device. Lists are separate
+        // views, so crown scrolling there is unaffected.
+        .focusable(true)
         .focused($crownFocused)
         .digitalCrownRotation($crownVolume, from: 0, through: 1, by: 0.05,
                               sensitivity: .medium, isContinuous: false)
         .onChange(of: crownVolume) { _, v in
-            guard model.isPlaying else { return }
             model.player?.volume = Float(v)
             volumeVisible = true
             volumeTask?.cancel()
@@ -611,13 +613,13 @@ struct PlayerView: View {
             }
         }
         .onChange(of: model.isPlaying) { _, playing in
-            crownFocused = playing
+            crownFocused = true
             if playing { model.player?.volume = Float(crownVolume) }
         }
         .onChange(of: model.hasFirstFrame) { _, ready in
             if ready { scheduleOverlayHide() }
         }
-        .onAppear { scheduleOverlayHide() }
+        .onAppear { scheduleOverlayHide(); crownFocused = true }
     }
 
     private func scheduleOverlayHide() {
