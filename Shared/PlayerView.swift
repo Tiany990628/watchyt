@@ -296,16 +296,19 @@ final class PlayerModel: ObservableObject {
     /// HLS can take >20s), so also require playing/currentTime>0.
     /// 60s timeout before declaring failure.
     private func waitUntilFirstFrame(player: AVPlayer, item: AVPlayerItem) async -> Bool {
-        for _ in 0..<120 {
+        for _ in 0..<240 {
             if Task.isCancelled { return false }
             if item.status == .failed { return false }
             let t = player.currentTime().seconds
-            if item.status == .readyToPlay,
+            // Audio can start before video track presents; require a real
+            // presentation size so we don't lift the cover onto black.
+            let hasVideoSize = item.presentationSize.width > 0 && item.presentationSize.height > 0
+            if item.status == .readyToPlay, hasVideoSize,
                player.timeControlStatus == .playing || (t.isFinite && t > 0.1) {
                 hasFirstFrame = true
                 return true
             }
-            try? await Task.sleep(nanoseconds: 500_000_000)
+            try? await Task.sleep(nanoseconds: 250_000_000)
         }
         return false
     }
@@ -513,10 +516,18 @@ struct PlayerView: View {
                 // Native VideoPlayer chrome conflicts with our overlay:
                 // its centre play button stopped responding after pause.
                 // Disable its hit testing; custom controls below own taps.
+                // Never opacity-hide VideoPlayer: on watchOS the
+                // AVPlayerLayer can stay black after being hidden at
+                // first frame (audio plays, tap redraws). Keep it
+                // visible; opaque cover below hides it until ready.
                 VideoPlayer(player: player)
                     .ignoresSafeArea()
-                    .opacity(model.hasFirstFrame ? 1 : 0)
+                    .id(ObjectIdentifier(player))
                     .allowsHitTesting(false)
+                if !model.hasFirstFrame {
+                    Color.black.ignoresSafeArea()
+                        .allowsHitTesting(false)
+                }
                 Color.clear
                     .contentShape(Rectangle())
                     .ignoresSafeArea()
@@ -706,10 +717,12 @@ struct PlayerView: View {
                     } placeholder: { Color.black }
                     .opacity(0.55)
                     .clipped()
+                    .allowsHitTesting(false)
+                    .zIndex(1)
                 }
                 if let player = model.player {
                     VideoPlayer(player: player)
-                        .opacity(model.hasFirstFrame ? 1 : 0)
+                        .id(ObjectIdentifier(player))
                 }
                 if model.showLoadingOverlay {
                     VStack(spacing: 8) {
