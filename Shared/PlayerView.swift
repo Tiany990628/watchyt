@@ -431,7 +431,7 @@ struct PlayerView: View {
         .task(id: video.id) {
             // Record after the push settles; mutating history during the
             // navigation transition pops back to the history list.
-            try? await Task.sleep(nanoseconds: 800_000_000)
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
             if !Task.isCancelled { library.recordHistory(video) }
         }
         .onDisappear {

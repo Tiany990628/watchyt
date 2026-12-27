@@ -120,7 +120,7 @@ struct YouTubeHomeView: View {
                     .submitLabel(.search)
                     .onSubmit {
                         let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-                        if !trimmed.isEmpty {
+                        if !trimmed.isEmpty, submittedQuery == nil {
                             submittedQuery = trimmed
                         }
                     }

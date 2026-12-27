@@ -8,6 +8,7 @@ struct BilibiliHomeView: View {
     @State private var videos: [VideoItem] = []
     @State private var isLoading = true
     @State private var errorMessage: String?
+    @State private var selected: VideoItem?
 
     var body: some View {
         List {
@@ -16,7 +17,7 @@ struct BilibiliHomeView: View {
                     .submitLabel(.search)
                     .onSubmit {
                         let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-                        if !trimmed.isEmpty {
+                        if !trimmed.isEmpty, submittedQuery == nil {
                             submittedQuery = trimmed
                         }
                     }
@@ -32,9 +33,10 @@ struct BilibiliHomeView: View {
                         .listRowBackground(Color.black)
                 } else {
                     ForEach(videos) { video in
-                        NavigationLink(value: video) {
+                        Button { if selected == nil { selected = video } } label: {
                             VideoRow(video: video)
                         }
+                        .buttonStyle(PressableStyle())
                         .listRowBackground(Color.black)
                     }
                 }
@@ -43,7 +45,7 @@ struct BilibiliHomeView: View {
         .scrollContentBackground(.hidden)
         .background(Color.black)
         .navigationTitle("Bilibili")
-        .navigationDestination(for: VideoItem.self) { video in
+        .navigationDestination(item: $selected) { video in
             PlayerView(video: video)
         }
         .navigationDestination(item: $submittedQuery) { query in
@@ -71,6 +73,7 @@ struct BilibiliSearchView: View {
     @State private var videos: [VideoItem] = []
     @State private var isLoading = true
     @State private var errorMessage: String?
+    @State private var selected: VideoItem?
 
     var body: some View {
         List {
@@ -87,9 +90,10 @@ struct BilibiliSearchView: View {
                     .listRowBackground(Color.black)
             } else {
                 ForEach(videos) { video in
-                    NavigationLink(value: video) {
+                    Button { if selected == nil { selected = video } } label: {
                         VideoRow(video: video)
                     }
+                    .buttonStyle(PressableStyle())
                     .listRowBackground(Color.black)
                 }
             }
@@ -98,7 +102,7 @@ struct BilibiliSearchView: View {
         .scrollContentBackground(.hidden)
         .background(Color.black)
         .navigationTitle(query)
-        .navigationDestination(for: VideoItem.self) { video in
+        .navigationDestination(item: $selected) { video in
             PlayerView(video: video)
         }
         .task(id: query) { await load() }
@@ -142,6 +146,7 @@ struct DouyinHomeView: View {
     @State private var isLoadingHot = true
     @State private var hotError: String?
     @State private var hotLoaded = false
+    @State private var selected: VideoItem?
 
     var body: some View {
         List {
@@ -176,7 +181,7 @@ struct DouyinHomeView: View {
         .scrollContentBackground(.hidden)
         .background(Color.black)
         .navigationTitle(L("抖音"))
-        .navigationDestination(for: VideoItem.self) { video in
+        .navigationDestination(item: $selected) { video in
             PlayerView(video: video)
         }
         .task { await loadFeed() }
@@ -198,9 +203,10 @@ struct DouyinHomeView: View {
                     .listRowBackground(Color.black)
             } else {
                 ForEach(feedVideos) { video in
-                    NavigationLink(value: video) {
+                    Button { if selected == nil { selected = video } } label: {
                         VideoRow(video: video)
                     }
+                    .buttonStyle(PressableStyle())
                     .listRowBackground(Color.black)
                 }
                 Button {

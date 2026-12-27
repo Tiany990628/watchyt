@@ -145,6 +145,7 @@ struct ResultsView: View {
     @State private var videos: [VideoItem] = []
     @State private var isLoading = true
     @State private var errorMessage: String?
+    @State private var selected: VideoItem?
 
     var body: some View {
         List {
@@ -161,9 +162,10 @@ struct ResultsView: View {
                     .listRowBackground(Theme.background)
             } else {
                 ForEach(videos) { video in
-                    NavigationLink(value: video) {
+                    Button { if selected == nil { selected = video } } label: {
                         VideoRow(video: video)
                     }
+                    .buttonStyle(PressableStyle())
                     .listRowBackground(Theme.background)
                 }
             }
@@ -172,7 +174,7 @@ struct ResultsView: View {
         .scrollContentBackground(.hidden)
         .background(Theme.background)
         .navigationTitle(title)
-        .navigationDestination(for: VideoItem.self) { video in
+        .navigationDestination(item: $selected) { video in
             PlayerView(video: video)
         }
         .task(id: query) { await load() }
