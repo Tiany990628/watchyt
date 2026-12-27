@@ -308,8 +308,30 @@ def cleanup():
         with seg_cache_lock:
             if len(seg_cache)>200: seg_cache.clear()
 
+class TLSServer(ThreadingHTTPServer):
+    daemon_threads = True
+    request_queue_size = 64
+    ssl_ctx = None
+
+    def get_request(self):
+        sock, addr = self.socket.accept()
+        sock.settimeout(10)
+        try:
+            # Handshake in accept loop only with a hard timeout; a scanner
+            # that never speaks TLS must not block all later connections.
+            return self.ssl_ctx.wrap_socket(sock, server_side=True), addr
+        except Exception:
+            try: sock.close()
+            except Exception: pass
+            raise ConnectionAbortedError("tls handshake failed")
+
+    def process_request(self, request, client_address):
+        request.settimeout(60)
+        super().process_request(request, client_address)
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    timeout = 60
 
     def log_message(self, fmt, *args):
         pass
@@ -379,11 +401,11 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     import ssl
     threading.Thread(target=cleanup, daemon=True).start()
-    server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
+    server = TLSServer(("0.0.0.0", PORT), Handler)
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     cert_dir = os.environ.get("WATCHYT_CERT_DIR",
                               "/etc/letsencrypt/live/ns1.shielddns.us.ci")
     ctx.load_cert_chain(f"{cert_dir}/fullchain.pem", f"{cert_dir}/privkey.pem")
-    server.socket = ctx.wrap_socket(server.socket, server_side=True)
+    server.ssl_ctx = ctx
     print(f"watchyt-yt listening :{PORT}", flush=True)
     server.serve_forever()
