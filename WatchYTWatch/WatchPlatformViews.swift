@@ -27,7 +27,6 @@ struct BilibiliHomeView: View {
                 if isLoading {
                     LoadingRowsView()
                         .listRowBackground(Color.black)
-                        .listRowSeparator(.hidden)
                 } else if let errorMessage {
                     ErrorStateView(message: errorMessage) { Task { await load() } }
                         .listRowBackground(Color.black)
@@ -78,7 +77,6 @@ struct BilibiliSearchView: View {
             if isLoading {
                 LoadingRowsView()
                     .listRowBackground(Color.black)
-                    .listRowSeparator(.hidden)
             } else if let errorMessage {
                 ErrorStateView(message: errorMessage) { Task { await load() } }
                     .listRowBackground(Color.black)
@@ -195,7 +193,6 @@ struct DouyinHomeView: View {
             if isLoadingFeed {
                 LoadingRowsView()
                     .listRowBackground(Color.black)
-                    .listRowSeparator(.hidden)
             } else if let feedError {
                 ErrorStateView(message: feedError) { Task { await loadFeed() } }
                     .listRowBackground(Color.black)
@@ -225,7 +222,6 @@ struct DouyinHomeView: View {
             if isLoadingHot {
                 LoadingRowsView()
                     .listRowBackground(Color.black)
-                    .listRowSeparator(.hidden)
             } else if let hotError {
                 ErrorStateView(message: hotError) { Task { await loadHot() } }
                     .listRowBackground(Color.black)

@@ -151,7 +151,6 @@ struct ResultsView: View {
             if isLoading {
                 LoadingRowsView()
                     .listRowBackground(Theme.background)
-                    .listRowSeparator(.hidden)
             } else if let errorMessage {
                 ErrorStateView(message: errorMessage) { Task { await load() } }
                     .listRowBackground(Theme.background)
