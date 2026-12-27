@@ -5,7 +5,7 @@ import Foundation
 /// moves. The token lives in GeneratedSecrets.swift, which is gitignored
 /// and written by CI from a GitHub Actions secret — never committed.
 enum ServerStream {
-    static let baseURL = "https://ns1.shielddns.us.ci:9443"
+    static let baseURL = "https://wristplay.pages.dev"
 
     static var isConfigured: Bool { !GeneratedSecrets.serverToken.isEmpty }
 
