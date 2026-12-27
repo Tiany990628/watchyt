@@ -69,6 +69,29 @@ final class PlayerModel: ObservableObject {
         try? session.setActive(true)
     }
 
+    static func deactivateAudioSession() {
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
+    private var wasPlayingBeforeInactive = false
+
+    /// Wrist down / app inactive: pause and release audio route so the
+    /// watch is not decoding + streaming to a dark screen.
+    func pauseForInactive() {
+        wasPlayingBeforeInactive = player?.timeControlStatus == .playing
+        player?.pause()
+        isPlaying = false
+        Self.deactivateAudioSession()
+    }
+
+    func resumeFromActive() {
+        guard wasPlayingBeforeInactive, let player else { return }
+        wasPlayingBeforeInactive = false
+        Self.activateAudioSession()
+        player.play()
+        isPlaying = true
+    }
+
     func load(video: VideoItem, quality: Int) {
         currentVideo = video
         loadTask?.cancel()
@@ -88,6 +111,7 @@ final class PlayerModel: ObservableObject {
         guard let player else { return }
         if player.timeControlStatus == .playing {
             player.pause(); isPlaying = false
+            Self.deactivateAudioSession()
         } else {
             Self.activateAudioSession(); player.play(); isPlaying = true
         }
@@ -100,6 +124,8 @@ final class PlayerModel: ObservableObject {
         stopLoadingClock()
         player?.pause()
         player = nil
+        isPlaying = false
+        Self.deactivateAudioSession()
         downloadProgress = nil
         cleanupTempFiles()
     }
@@ -168,6 +194,10 @@ final class PlayerModel: ObservableObject {
         if !info.isLive, let muxedURL = pickMuxedURL(info, quality: quality) {
             let headers = info.headers
             attempts.append(("整合串流", {
+                if let cached = MediaCache.cachedFile(for: muxedURL) {
+                    return AVPlayerItem(url: cached) // replay: no re-download
+                }
+                MediaCache.storeInBackground(remote: muxedURL, headers: headers)
                 if headers.isEmpty {
                     return AVPlayerItem(url: muxedURL)
                 }
@@ -201,6 +231,15 @@ final class PlayerModel: ObservableObject {
             if Task.isCancelled { return }
             do {
                 let item = try await attempt.make()
+                // Battery: small forward buffer + bitrate cap; no network
+                // use for live while paused.
+#if os(watchOS)
+                item.preferredForwardBufferDuration = 5
+#else
+                item.preferredForwardBufferDuration = 10
+#endif
+                item.canUseNetworkResourcesForLiveStreamingWhilePaused = false
+                item.preferredPeakBitRate = quality <= 360 ? 800_000 : (quality <= 480 ? 1_500_000 : 3_000_000)
                 let newPlayer = AVPlayer(playerItem: item)
 #if os(iOS)
                 newPlayer.allowsExternalPlayback = true
@@ -276,7 +315,7 @@ final class PlayerModel: ObservableObject {
     /// HLS can take >20s), so also require playing/currentTime>0.
     /// 60s timeout before declaring failure.
     private func waitUntilFirstFrame(player: AVPlayer, item: AVPlayerItem) async -> Bool {
-        for _ in 0..<240 {
+        for _ in 0..<120 {
             if Task.isCancelled { return false }
             if item.status == .failed { return false }
             let t = player.currentTime().seconds
@@ -285,7 +324,7 @@ final class PlayerModel: ObservableObject {
                 hasFirstFrame = true
                 return true
             }
-            try? await Task.sleep(nanoseconds: 250_000_000)
+            try? await Task.sleep(nanoseconds: 500_000_000)
         }
         return false
     }
@@ -447,6 +486,7 @@ final class PlayerModel: ObservableObject {
 struct PlayerView: View {
     let video: VideoItem
     @EnvironmentObject private var library: LibraryStore
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var model = PlayerModel()
 #if os(watchOS)
     @State private var overlayVisible = true
@@ -476,6 +516,10 @@ struct PlayerView: View {
         }
         .onDisappear {
             model.stop()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { model.resumeFromActive() }
+            else { model.pauseForInactive() }
         }
         .onChange(of: library.quality) { _, newQuality in
             model.changeQuality(video: video, quality: newQuality)

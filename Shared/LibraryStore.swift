@@ -13,7 +13,12 @@ final class LibraryStore: ObservableObject {
 
     init() {
         let savedQuality = UserDefaults.standard.integer(forKey: "quality")
+        #if os(watchOS)
+        // Battery: watch defaults to 360p (display is small); user can raise on home.
+        quality = [360, 480, 720].contains(savedQuality) ? savedQuality : 360
+#else
         quality = [360, 480, 720].contains(savedQuality) ? savedQuality : 480
+#endif
         favorites = Self.load(key: favoritesKey)
         history = Self.load(key: historyKey)
     }

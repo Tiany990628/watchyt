@@ -463,7 +463,7 @@ struct DouyinFeedPagerView: View {
                     } else {
                         ZStack {
                             Color.black.ignoresSafeArea()
-                            if let thumb = video.thumbnailURL {
+                            if abs(i - index) <= 1, let thumb = video.thumbnailURL {
                                 AsyncImage(url: thumb) { image in
                                     image.resizable().scaledToFill()
                                 } placeholder: { Color.black }
@@ -489,7 +489,7 @@ struct DouyinFeedPagerView: View {
         .background(Color.black.ignoresSafeArea())
         .navigationTitle("")
         .onChange(of: index) { _, newIndex in
-            if newIndex >= videos.count - 2 { Task { await loadMore() } }
+            if newIndex >= videos.count - 1 { Task { await loadMore() } } // no neighbour prefetch: fetch only at end
         }
     }
 

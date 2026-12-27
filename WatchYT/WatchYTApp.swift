@@ -5,11 +5,10 @@ import AVFoundation
 struct WatchYTApp: App {
     @StateObject private var library = LibraryStore()
     @AppStorage("appLanguage") private var appLanguage = AppLanguage.current.rawValue
+    init() { MediaCache.configure() } // replay cache; no background refresh registered
 
-    init() {
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
-        try? AVAudioSession.sharedInstance().setActive(true)
-    }
+    // Audio session activates only during playback (PlayerModel), not at
+    // launch, so it does not hold the audio route / drain battery idle.
 
     var body: some Scene {
         WindowGroup {
